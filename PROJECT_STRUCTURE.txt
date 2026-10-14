@@ -1,0 +1,205 @@
+Campus-Bus-Pass-Management-System/
+├── backend/
+│   ├── admin/
+│   │   ├── controllers/adminController.js
+│   │   ├── services/adminService.js
+│   │   ├── validations/adminValidation.js
+│   │   └── adminRoutes.js
+│   ├── common/
+│   │   ├── config/db.js
+│   │   ├── controllers/authController.js
+│   │   ├── middleware/
+│   │   │   ├── authMiddleware.js
+│   │   │   ├── errorMiddleware.js
+│   │   │   └── roleMiddleware.js
+│   │   ├── routes/authRoutes.js
+│   │   ├── services/
+│   │   │   ├── accounts.js
+│   │   │   └── assignments.js
+│   │   └── utils/
+│   │       ├── email.js
+│   │       ├── generateToken.js
+│   │       └── http.js
+│   ├── database/
+│   │   ├── helpers/account.js
+│   │   └── models/
+│   │       ├── Admin.js
+│   │       ├── Attendance.js
+│   │       ├── Bus.js
+│   │       ├── BusAssignment.js
+│   │       ├── Driver.js
+│   │       ├── PickupPoint.js
+│   │       ├── Route.js
+│   │       ├── Student.js
+│   │       └── TransportRequest.js
+│   ├── driver/
+│   │   ├── controllers/driverController.js
+│   │   ├── services/driverService.js
+│   │   ├── validations/driverValidation.js
+│   │   └── driverRoutes.js
+│   ├── student/
+│   │   ├── controllers/studentController.js
+│   │   ├── services/studentService.js
+│   │   ├── validations/studentValidation.js
+│   │   └── studentRoutes.js
+│   ├── scripts/create-admin.js
+│   ├── tests/
+│   │   ├── auth-api-smoke.js
+│   │   ├── issue1-auth-integration.cjs
+│   │   └── nine-model-integration.cjs
+│   ├── node_modules/              # Installed dependencies
+│   ├── .env
+│   ├── .env.example
+│   ├── app.js
+│   ├── server.js
+│   ├── package.json
+│   └── package-lock.json
+│
+├── frontend/
+│   ├── src/
+│   │   ├── admin/
+│   │   │   ├── components/
+│   │   │   │   ├── AdminLayout.jsx
+│   │   │   │   ├── AdminModal.jsx
+│   │   │   │   ├── AdminNavbar.jsx
+│   │   │   │   ├── AdminSidebar.jsx
+│   │   │   │   ├── ConfirmDialog.jsx
+│   │   │   │   ├── DataTable.jsx
+│   │   │   │   ├── StatCard.jsx
+│   │   │   │   └── StatusBadge.jsx
+│   │   │   ├── context/AdminToastContext.jsx
+│   │   │   ├── data/adminMockData.js
+│   │   │   ├── pages/
+│   │   │   │   ├── AdminDashboard.jsx
+│   │   │   │   ├── AdminProfile.jsx
+│   │   │   │   ├── ManageAssignments.jsx
+│   │   │   │   ├── ManageBuses.jsx
+│   │   │   │   ├── ManageDrivers.jsx
+│   │   │   │   ├── ManagePickupPoints.jsx
+│   │   │   │   ├── ManageRequests.jsx
+│   │   │   │   ├── ManageRoutes.jsx
+│   │   │   │   ├── ManageStudents.jsx
+│   │   │   │   ├── Reports.jsx
+│   │   │   │   └── ViewAttendance.jsx
+│   │   │   ├── services/.gitkeep
+│   │   │   ├── styles/admin.css
+│   │   │   └── utils/.gitkeep
+│   │   ├── common/
+│   │   │   ├── assets/.gitkeep
+│   │   │   ├── components/
+│   │   │   │   ├── Brand.jsx
+│   │   │   │   ├── Button.jsx
+│   │   │   │   ├── CampusIllustration.jsx
+│   │   │   │   ├── Footer.jsx
+│   │   │   │   ├── Icon.jsx
+│   │   │   │   ├── Input.jsx
+│   │   │   │   ├── Loader.jsx
+│   │   │   │   ├── Modal.jsx
+│   │   │   │   ├── Navbar.jsx
+│   │   │   │   ├── PublicNavbar.jsx
+│   │   │   │   ├── Sidebar.jsx
+│   │   │   │   ├── StatusPage.css
+│   │   │   │   └── StatusPage.jsx
+│   │   │   ├── context/
+│   │   │   │   ├── AuthContext.jsx
+│   │   │   │   └── authState.js
+│   │   │   ├── layouts/
+│   │   │   │   ├── AuthLayout.jsx
+│   │   │   │   ├── DashboardLayout.css
+│   │   │   │   ├── DashboardLayout.jsx
+│   │   │   │   └── PublicLayout.jsx
+│   │   │   ├── pages/
+│   │   │   │   ├── Auth.css
+│   │   │   │   ├── Dashboard.css
+│   │   │   │   ├── Dashboard.jsx
+│   │   │   │   ├── DriverRegister.jsx
+│   │   │   │   ├── LandingPage.css
+│   │   │   │   ├── LandingPage.jsx
+│   │   │   │   ├── Login.jsx
+│   │   │   │   ├── NotFound.jsx
+│   │   │   │   ├── Register.jsx
+│   │   │   │   ├── StudentRegister.jsx
+│   │   │   │   └── Unauthorized.jsx
+│   │   │   ├── routes/
+│   │   │   │   ├── AppRoutes.jsx
+│   │   │   │   ├── ProtectedRoute.jsx
+│   │   │   │   ├── RoleRoute.jsx
+│   │   │   │   └── rolePaths.js
+│   │   │   ├── services/
+│   │   │   │   ├── api.js
+│   │   │   │   ├── attendanceReport.js
+│   │   │   │   ├── attendanceService.js
+│   │   │   │   ├── authService.js
+│   │   │   │   └── session.js
+│   │   │   └── utils/.gitkeep
+│   │   ├── driver/
+│   │   │   ├── components/.gitkeep
+│   │   │   ├── pages/.gitkeep
+│   │   │   ├── services/.gitkeep
+│   │   │   └── utils/.gitkeep
+│   │   ├── student/
+│   │   │   ├── components/.gitkeep
+│   │   │   ├── pages/.gitkeep
+│   │   │   ├── services/.gitkeep
+│   │   │   └── utils/.gitkeep
+│   │   ├── styles/
+│   │   │   ├── global.css
+│   │   │   └── variables.css
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── student/
+│   │   ├── src/
+│   │   │   ├── api.js
+│   │   │   ├── App.jsx
+│   │   │   ├── AttendanceHistory.jsx
+│   │   │   ├── main.jsx
+│   │   │   ├── styles.css
+│   │   │   └── TransportRequestStatus.jsx
+│   │   ├── node_modules/          # Installed dependencies
+│   │   ├── index.html
+│   │   ├── package.json
+│   │   ├── package-lock.json
+│   │   └── vite.config.js
+│   ├── public/favicon.svg
+│   ├── tests/
+│   │   ├── auth-services.test.mjs
+│   │   └── routes.test.mjs
+│   ├── dist/                      # Local production build
+│   ├── node_modules/              # Installed dependencies
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── README.md
+│   └── vite.config.js
+│
+├── docs/
+│   ├── ACTIVITY_DIAGRAM.png
+│   ├── BACKEND_ADMIN_DRIVER.md
+│   ├── BACKEND_AUTH_STUDENT.md
+│   ├── DATABASE.md
+│   ├── FRONTEND_ADMIN_DRIVER.md
+│   ├── FRONTEND_STUDENT.md
+│   ├── PROJECT_DOCUMENTATION.md
+│   └── VERIFICATION.md
+│
+├── postman/
+│   └── globals/workspace.globals.yaml
+├── .postman/resources.yaml
+├── tmp/
+│   └── pdfs/angular-react-assignments/
+│       ├── page-06.png
+│       ├── page-07.png
+│       ├── page-08.png
+│       ├── page-09.png
+│       ├── page-10.png
+│       └── page-11.png
+├── .git/
+├── .env.example
+├── .gitignore
+├── ChatGPT Image Oct 5, 2026, 10_29_14 PM.jpg
+├── package-lock.json
+├── PROJECT_STRUCTURE.txt
+└── README.md

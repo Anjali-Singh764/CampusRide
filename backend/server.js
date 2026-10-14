@@ -9,4 +9,10 @@ async function start() {
   const port = process.env.PORT || 5000;
   app.listen(port, () => console.log(`Campus Bus backend listening on port ${port}`));
 }
-start().catch(() => { console.error('Backend startup failed. Check database and JWT configuration.'); process.exitCode = 1; });
+start().catch(error => {
+  const authFailed = error.code === 18 || error.code === 8000 || error.codeName === 'AuthenticationFailed';
+  console.error(authFailed
+    ? 'Backend startup failed: MongoDB authentication failed. Check the database username and password in backend/.env (MONGO_URI or MONGODB_URI).'
+    : 'Backend startup failed. Check database connectivity and JWT configuration.');
+  process.exitCode = 1;
+});
