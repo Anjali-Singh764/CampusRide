@@ -3,14 +3,12 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
-import { getDashboardPath, ROLES } from './rolePaths';
-import DashboardLayout from '../layouts/DashboardLayout';
+import { getDashboardPath } from './rolePaths';
 import PublicLayout from '../layouts/PublicLayout';
 import LandingPage from '../pages/LandingPage';
 import Login from '../pages/Login';
 import StudentRegister from '../pages/StudentRegister';
 import DriverRegister from '../pages/DriverRegister';
-import Dashboard from '../pages/Dashboard';
 import StudentApp from '../../student/App';
 import Unauthorized from '../pages/Unauthorized';
 import NotFound from '../pages/NotFound';
@@ -27,6 +25,13 @@ import ManageAssignments from '../../admin/pages/ManageAssignments';
 import ViewAttendance from '../../admin/pages/ViewAttendance';
 import Reports from '../../admin/pages/Reports';
 import AdminProfile from '../../admin/pages/AdminProfile';
+import DriverDashboard from '../../pages/Dashboard';
+import DriverVerifyStudent from '../../pages/VerifyStudent';
+import DriverStudents from '../../pages/Students';
+import DriverAttendance from '../../pages/Attendance';
+import DriverRoute from '../../pages/RoutePage';
+import DriverProfile from '../../pages/Profile';
+import DriverReportProblem from '../../pages/ReportProblem';
 
 function DashboardRedirect() {
   const { user } = useAuth();
@@ -53,6 +58,13 @@ function RouteEffects() {
       '/admin/attendance': 'Attendance',
       '/admin/reports': 'Reports',
       '/admin/profile': 'Admin Profile',
+      '/driver/dashboard': 'Driver Dashboard',
+      '/driver/verify-student': 'Verify Student',
+      '/driver/students': 'Assigned Students',
+      '/driver/attendance': 'Driver Attendance',
+      '/driver/route': 'Assigned Route',
+      '/driver/profile': 'Driver Profile',
+      '/driver/report-problem': 'Report Bus Problem',
     };
     document.title = `${titles[pathname] || (pathname.endsWith('/dashboard') ? 'Dashboard' : 'Page Not Found')} | Campus Bus`;
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -75,13 +87,16 @@ export default function AppRoutes() {
         <Route path="/signup" element={<Navigate to="/register/student" replace />} />
         <Route path="/dashboard" element={<ProtectedRoute><DashboardRedirect /></ProtectedRoute>} />
 
-        {ROLES.filter((role) => role === 'driver').map((role) => (
-          <Route key={role} element={<RoleRoute role={role} />}>
-            <Route element={<DashboardLayout />}>
-              <Route path={`/${role}/dashboard`} element={<Dashboard />} />
-            </Route>
-          </Route>
-        ))}
+        {/* Driver role */}
+        <Route element={<RoleRoute role="driver" />}>
+          <Route path="/driver/dashboard" element={<DriverDashboard />} />
+          <Route path="/driver/verify-student" element={<DriverVerifyStudent />} />
+          <Route path="/driver/students" element={<DriverStudents />} />
+          <Route path="/driver/attendance" element={<DriverAttendance />} />
+          <Route path="/driver/route" element={<DriverRoute />} />
+          <Route path="/driver/profile" element={<DriverProfile />} />
+          <Route path="/driver/report-problem" element={<DriverReportProblem />} />
+        </Route>
 
         <Route element={<RoleRoute role="student" />}><Route path="/student/dashboard" element={<StudentApp />} /></Route>
         <Route element={<RoleRoute role="admin" />}>

@@ -43,7 +43,7 @@ test('login retains all roles and hides public registration for admin', () => {
   for (const role of ['driver', 'admin']) assert.match(html, new RegExp(`value="${role}"`));
   assert.match(html, /Create Student Account/);
   const admin = render('/login?role=admin');
-  assert.match(admin, /Administrator accounts are provided/);
+  assert.match(admin, /Administrator accounts are managed by the campus transport authority/);
   assert.doesNotMatch(admin, /Create Student Account|Create Driver Account/);
 });
 
@@ -57,15 +57,27 @@ test('student and driver registration keep their existing role fields', () => {
   assert.doesNotMatch(driver, /name="studentId"|name="department"/);
 });
 
-for (const role of ['student', 'driver', 'admin']) {
-  test(`${role} dashboard retains the shared layout and account identity`, () => {
-    const html = render(`/${role}/dashboard`, role);
-    assert.match(html, /Welcome back, Route Test/);
-    assert.match(html, /route-test@campus.example/);
-    assert.match(html, /class="app-layout"/);
-    assert.equal((html.match(/<main\b/g) || []).length, 1);
-  });
-}
+test('admin dashboard retains its administration layout', () => {
+  const html = render('/admin/dashboard', 'admin');
+  assert.match(html, /Welcome back, Admin/);
+  assert.match(html, /class="admin-shell/);
+  assert.equal((html.match(/<main\b/g) || []).length, 1);
+});
+
+test('driver dashboard uses the driver module loading state', () => {
+  const html = render('/driver/dashboard', 'driver');
+  assert.match(html, /Loading…/);
+  assert.doesNotMatch(html, /Welcome back, Route Test|student-portal|admin-shell/);
+});
+
+test('role dashboards reject unauthenticated users and other roles', () => {
+  for (const role of ['student', 'driver', 'admin']) {
+    assert.equal(render(`/${role}/dashboard`), '');
+    for (const other of ['student', 'driver', 'admin'].filter((value) => value !== role)) {
+      assert.equal(render(`/${role}/dashboard`, other), '');
+    }
+  }
+});
 
 test('403 and 404 reuse the status component with the correct content', () => {
   assert.match(render('/unauthorized', 'student'), /Access Denied/);

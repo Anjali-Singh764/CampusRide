@@ -70,7 +70,10 @@ export default function Login() {
     try {
       const authenticatedUser = await login(email.trim().toLowerCase(), password, role);
       if (active.current) {
-        navigate(returnPath(location.state?.from, authenticatedUser.role), { replace: true });
+        const destination = authenticatedUser.role === 'driver'
+          ? getDashboardPath('driver')
+          : returnPath(location.state?.from, authenticatedUser.role);
+        navigate(destination, { replace: true });
       }
     } catch (err) {
       if (active.current) setError(getApiError(err, 'login'));
