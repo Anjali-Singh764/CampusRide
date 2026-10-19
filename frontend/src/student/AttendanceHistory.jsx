@@ -1,39 +1,30 @@
-import React from "react";
-
-const attendanceRecords = [
-  {
-    date: "18 September 2026",
-    bus: "GJ-01-BU-2145",
-    route: "North Campus Express",
-    status: "Present"
-  },
-  {
-    date: "17 September 2026",
-    bus: "GJ-01-BU-2145",
-    route: "North Campus Express",
-    status: "Present"
-  },
-  {
-    date: "16 September 2026",
-    bus: "GJ-01-BU-2145",
-    route: "North Campus Express",
-    status: "Absent"
-  },
-  {
-    date: "15 September 2026",
-    bus: "GJ-01-BU-2145",
-    route: "North Campus Express",
-    status: "Present"
-  }
-];
+import { useEffect, useState } from "react";
+import { apiRequest } from "./api";
+import { getApiError } from "../common/services/api";
 
 export default function AttendanceHistory() {
+  const [attendanceRecords, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    apiRequest('/students/attendance', { signal: controller.signal })
+      .then(res => { if (!controller.signal.aborted) setRecords(res.data.map(r => ({ ...r, date: new Date(r.date).toLocaleDateString('en-IN', { timeZone: 'UTC' }), bus: r.bus?.busNumber || '—', route: r.route?.routeName || '—', status: r.status === 'present' ? 'Present' : 'Absent' }))); })
+      .catch(e => { if (!controller.signal.aborted) setError(getApiError(e)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [revision]);
+  if (loading) return <p role="status">Loading attendance…</p>;
+  if (error) return <div className="panel" role="alert"><p>{error}</p><button className="primary-button" onClick={() => setRevision(v => v + 1)}>Retry</button></div>;
+
   const presentCount = attendanceRecords.filter(
     (record) => record.status === "Present"
   ).length;
 
   const attendancePercentage = Math.round(
-    (presentCount / attendanceRecords.length) * 100
+    (presentCount / (attendanceRecords.length || 1)) * 100
   );
 
   return (
@@ -79,8 +70,9 @@ export default function AttendanceHistory() {
             </thead>
 
             <tbody>
+              {!attendanceRecords.length && <tr><td colSpan={4}>No attendance records found.</td></tr>}
               {attendanceRecords.map((record) => (
-                <tr key={record.date}>
+                <tr key={record._id}>
                   <td>{record.date}</td>
                   <td>{record.bus}</td>
                   <td>{record.route}</td>

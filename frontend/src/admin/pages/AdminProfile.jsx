@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import Icon from '../../common/components/Icon';
-import { initialAdminProfile } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { api } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function AdminProfile() {
   const { showToast } = useAdminToast();
-  const [profile, setProfile] = useState(initialAdminProfile);
+  const { data: { profile }, loading, error, refresh, run, saving } = useAdminData('profile');
   const [isEditing, setIsEditing] = useState(false);
 
   // Edit form state
@@ -60,19 +62,13 @@ export default function AdminProfile() {
       return;
     }
 
-    setProfile((prev) => ({
-      ...prev,
-      name: formData.name.trim(),
-      email: formData.email.trim(),
-      phone: formData.phone.trim(),
-    }));
-
-    setIsEditing(false);
-    showToast('Profile updated successfully.', 'success');
+    void run(async () => { await api.put('/admin/profile', formData); setIsEditing(false); }, 'Profile updated successfully.');
   };
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -190,7 +186,7 @@ export default function AdminProfile() {
                 Cancel
               </button>
               <button
-                type="submit"
+                type="submit" disabled={saving}
                 className="admin-btn admin-btn-primary"
               >
                 Save Changes

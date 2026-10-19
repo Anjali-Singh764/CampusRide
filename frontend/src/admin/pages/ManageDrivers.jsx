@@ -4,12 +4,14 @@ import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../../common/components/Icon';
-import { initialDrivers } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { saveRecord, deleteRecord } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManageDrivers() {
   const { showToast } = useAdminToast();
-  const [drivers, setDrivers] = useState(initialDrivers);
+  const { data: { drivers }, loading, error, refresh, run, saving } = useAdminData('drivers');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,36 +94,16 @@ export default function ManageDrivers() {
   const handleSaveDriver = (e) => {
     e.preventDefault();
     const errors = validateForm();
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    if (editingDriver) {
-      setDrivers((prev) =>
-        prev.map((d) =>
-          d.id === editingDriver.id ? { ...d, ...formData } : d
-        )
-      );
-      showToast('Driver updated successfully.', 'success');
-    } else {
-      const newDriver = {
-        id: `DRV-00${drivers.length + 1}`,
-        ...formData,
-        assignedBus: 'Unassigned',
-      };
-      setDrivers((prev) => [newDriver, ...prev]);
-      showToast('Driver added successfully.', 'success');
-    }
-
-    setIsFormModalOpen(false);
+    if (Object.keys(errors).length) { setFormErrors(errors); return; }
+    void run(async () => {
+      await saveRecord('drivers', editingDriver?.id, { name: formData.name, phone: formData.phone, status: formData.status.toLowerCase(), ...(!editingDriver ? { email: formData.email, licenseNumber: formData.licenseNumber, password: formData.password } : {}) });
+      setIsFormModalOpen(false);
+    }, 'Driver saved successfully.');
   };
 
   const handleDeleteConfirm = () => {
     if (!deletingDriver) return;
-    setDrivers((prev) => prev.filter((d) => d.id !== deletingDriver.id));
-    showToast('Driver deleted successfully.', 'success');
-    setDeletingDriver(null);
+    void run(async () => { await deleteRecord('drivers', deletingDriver.id); setDeletingDriver(null); }, 'Driver deleted successfully.');
   };
 
   const columns = [
@@ -177,8 +159,10 @@ export default function ManageDrivers() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -287,6 +271,7 @@ export default function ManageDrivers() {
                 type="email"
                 className={`admin-form-input ${formErrors.email ? 'is-invalid' : ''}`}
                 placeholder="e.g. driver@campus.edu"
+                disabled={Boolean(editingDriver)}
                 value={formData.email}
                 onChange={(e) => {
                   setFormData({ ...formData, email: e.target.value });
@@ -326,7 +311,8 @@ export default function ManageDrivers() {
               type="text"
               className={`admin-form-input ${formErrors.licenseNumber ? 'is-invalid' : ''}`}
               placeholder="e.g. DL-042011002341"
-              value={formData.licenseNumber}
+              disabled={Boolean(editingDriver)}
+                value={formData.licenseNumber}
               onChange={(e) => {
                 setFormData({ ...formData, licenseNumber: e.target.value });
                 setFormErrors({ ...formErrors, licenseNumber: '' });
@@ -348,6 +334,7 @@ export default function ManageDrivers() {
               <option value="Inactive">Inactive</option>
             </select>
           </div>
+          {!editingDriver && <div className="admin-form-group"><label className="admin-form-label">Initial password</label><input className="admin-form-input" type="password" required minLength={8} autoComplete="new-password" value={formData.password || ''} onChange={e => setFormData({ ...formData, password: e.target.value })} /></div>}
         </form>
       </AdminModal>
 

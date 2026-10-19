@@ -69,27 +69,6 @@ export function AuthProvider({ children }) {
       setSession({ user, token: savedToken, loading: false, sessionError: null });
     } catch (error) {
       if (version !== requestVersion.current || requestController.signal.aborted || readToken() !== savedToken) return;
-      // In frontend-only mode, keep admin session intact even if backend proxy fails
-      if (savedToken) {
-        try {
-          const parts = savedToken.split('.');
-          if (parts.length >= 2) {
-            const payload = JSON.parse(globalThis.atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-            if (payload?.role === 'admin' || payload?.email?.includes('admin')) {
-              const adminUser = {
-                name: payload.name || 'Dr. Suresh Nair',
-                email: payload.email || 'transport.admin@campus.edu',
-                role: 'admin',
-                id: 'admin-001',
-              };
-              setSession({ user: adminUser, token: savedToken, loading: false, sessionError: null });
-              return;
-            }
-          }
-        } catch {
-          // ignore JSON decode error
-        }
-      }
       if (error.response?.status === 401 || error.code === 'SESSION_EXPIRED') {
         logout();
       } else {
@@ -129,22 +108,6 @@ export function AuthProvider({ children }) {
 
       return user;
     } catch (err) {
-      // In frontend-only mode (backend offline or proxy error), allow mock admin session
-      if (expectedRole === 'admin') {
-        const exp = Math.floor(Date.now() / 1000) + 86400 * 7;
-        const mockAdminToken = `header.${globalThis.btoa(
-          JSON.stringify({ exp, role: 'admin', email: email || 'transport.admin@campus.edu', name: 'Dr. Suresh Nair' })
-        )}.signature`;
-        const mockUser = {
-          name: 'Dr. Suresh Nair',
-          email: email || 'transport.admin@campus.edu',
-          role: 'admin',
-          id: 'admin-001',
-        };
-        saveToken(mockAdminToken);
-        setSession({ user: mockUser, token: mockAdminToken, loading: false, sessionError: null });
-        return mockUser;
-      }
       throw err;
     }
   }, [cancelPendingRequest]);

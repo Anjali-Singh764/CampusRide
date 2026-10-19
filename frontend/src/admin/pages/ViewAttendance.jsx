@@ -80,7 +80,7 @@ export default function ViewAttendance() {
   const rate = totalToday > 0 ? Math.round((todayPresent / totalToday) * 100) : 0;
 
   const filteredRecords = useMemo(() => {
-    return attendanceRecords.filter((record) => {
+    return attendanceRecords.map((record) => {
       const student = record.student && typeof record.student === 'object' ? record.student : {};
       const bus = record.bus && typeof record.bus === 'object' ? record.bus : {};
       const route = record.route && typeof record.route === 'object' ? record.route : {};
@@ -110,8 +110,8 @@ export default function ViewAttendance() {
       const matchesBus = busFilter === 'All' || normalized.bus === busFilter;
       const matchesRoute = routeFilter === 'All' || normalized.route === routeFilter;
 
-      return matchesSearch && matchesDate && matchesBus && matchesRoute ? normalized : false;
-    });
+      return matchesSearch && matchesDate && matchesBus && matchesRoute ? normalized : null;
+    }).filter(Boolean);
   }, [attendanceRecords, studentSummaries, searchQuery, dateFilter, busFilter, routeFilter]);
 
   const handleDownloadReport = async () => {

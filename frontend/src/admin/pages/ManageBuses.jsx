@@ -5,12 +5,14 @@ import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../../common/components/Icon';
-import { initialBuses, initialDrivers } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { saveRecord, deleteRecord, api } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManageBuses() {
   const { showToast } = useAdminToast();
-  const [buses, setBuses] = useState(initialBuses);
+  const { data: { buses, drivers }, loading, error, refresh, run, saving } = useAdminData('buses,drivers');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,7 +29,7 @@ export default function ManageBuses() {
     busNumber: '',
     registrationNumber: '',
     capacity: 45,
-    assignedDriver: 'Unassigned',
+    assignedDriver: '',
     status: 'Active',
   });
   const [formErrors, setFormErrors] = useState({});
@@ -57,7 +59,7 @@ export default function ManageBuses() {
       busNumber: '',
       registrationNumber: '',
       capacity: 48,
-      assignedDriver: 'Unassigned',
+      assignedDriver: '',
       status: 'Active',
     });
     setFormErrors({});
@@ -70,7 +72,7 @@ export default function ManageBuses() {
       busNumber: bus.busNumber,
       registrationNumber: bus.registrationNumber,
       capacity: bus.capacity,
-      assignedDriver: bus.assignedDriver,
+      assignedDriver: bus.assignedDriverId,
       status: bus.status,
     });
     setFormErrors({});
@@ -93,38 +95,17 @@ export default function ManageBuses() {
   const handleSaveBus = (e) => {
     e.preventDefault();
     const errors = validateForm();
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    if (editingBus) {
-      setBuses((prev) =>
-        prev.map((b) =>
-          b.id === editingBus.id
-            ? { ...b, ...formData, capacity: Number(formData.capacity) }
-            : b
-        )
-      );
-      showToast('Bus updated successfully.', 'success');
-    } else {
-      const newBus = {
-        id: `BUS-00${buses.length + 1}`,
-        ...formData,
-        capacity: Number(formData.capacity),
-      };
-      setBuses((prev) => [newBus, ...prev]);
-      showToast('Bus added successfully.', 'success');
-    }
-
-    setIsFormModalOpen(false);
+    if (Object.keys(errors).length) { setFormErrors(errors); return; }
+    void run(async () => {
+      const result = await saveRecord('buses', editingBus?.id, { busNumber: formData.busNumber, registrationNumber: formData.registrationNumber, capacity: Number(formData.capacity), status: formData.status.toLowerCase() });
+      if (formData.assignedDriver && formData.assignedDriver !== editingBus?.assignedDriverId) await api.put('/admin/buses/' + result.data.data._id + '/driver', { driverId: formData.assignedDriver });
+      setIsFormModalOpen(false);
+    }, 'Bus saved successfully.');
   };
 
   const handleDeleteConfirm = () => {
     if (!deletingBus) return;
-    setBuses((prev) => prev.filter((b) => b.id !== deletingBus.id));
-    showToast('Bus deleted successfully.', 'success');
-    setDeletingBus(null);
+    void run(async () => { await deleteRecord('buses', deletingBus.id); setDeletingBus(null); }, 'Bus deleted successfully.');
   };
 
   const columns = [
@@ -183,8 +164,10 @@ export default function ManageBuses() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -359,14 +342,14 @@ export default function ManageBuses() {
               <label className="admin-form-label">Assigned Driver</label>
               <select
                 className="admin-form-select"
-                value={formData.assignedDriver}
+                disabled={Boolean(editingBus?.assignedDriverId)} value={formData.assignedDriver}
                 onChange={(e) =>
                   setFormData({ ...formData, assignedDriver: e.target.value })
                 }
               >
-                <option value="Unassigned">Unassigned</option>
-                {initialDrivers.map((d) => (
-                  <option key={d.id} value={d.name}>
+                <option value="">Unassigned</option>
+                {drivers.map((d) => (
+                  <option key={d.id} value={d.id}>
                     {d.name} ({d.licenseNumber})
                   </option>
                 ))}

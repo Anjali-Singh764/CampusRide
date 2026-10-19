@@ -9,6 +9,8 @@
     "test": "node tests/nine-model-integration.cjs",
     "test:migration": "node --test tests/legacy-driver-migration.test.cjs",
     "seed:admin": "node scripts/create-admin.js",
+    "seed": "node database/seed/seedDatabase.js",
+    "test:seed": "node tests/seed-integration.cjs",
     "migrate:legacy-drivers": "node scripts/migrate-legacy-drivers.js"
   },
   "keywords": [],

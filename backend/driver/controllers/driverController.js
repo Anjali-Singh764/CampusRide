@@ -3,6 +3,7 @@ const Route = require('../../database/models/Route');
 const PickupPoint = require('../../database/models/PickupPoint');
 const BusAssignment = require('../../database/models/BusAssignment');
 const Attendance = require('../../database/models/Attendance');
+const { withBusPass } = require('../../common/services/attendanceAnalytics');
 const { ok, fail, text, day, sameId, found } = require('../../common/utils/http');
 async function assignedBus(driver) {
   const bus = found(await Bus.findById(driver.assignedBus), 'Assigned bus');
@@ -51,10 +52,10 @@ exports.markAttendance = async (req, res) => {
   const status = req.body.status || 'present';
   if (!['present', 'absent'].includes(status)) fail(400, 'Choose present or absent.');
   if (await Attendance.exists({ student: assignment.student._id, date })) fail(409, 'Attendance has already been recorded for this student today.');
-  const attendance = await Attendance.create({ student: assignment.student._id, driver: req.user.id, bus: assignment.bus._id, route: assignment.route._id, pickupPoint: assignment.pickupPoint._id, busPassId: assignment.busPassId, date, status, boardingTime: status === 'present' ? new Date() : null });
-  return ok(res, attendance, 'Attendance recorded', 201);
+  const attendance = await Attendance.create({ student: assignment.student._id, driver: req.user.id, bus: assignment.bus._id, route: assignment.route._id, pickupPoint: assignment.pickupPoint._id, assignment: assignment._id, date, status, boardingTime: status === 'present' ? new Date() : null });
+  return ok(res, { ...attendance.toJSON(), busPassId: assignment.busPassId }, 'Attendance recorded', 201);
 };
-exports.getTodayAttendance = async (req, res) => ok(res, await Attendance.find({ driver: req.user.id, date: day() }).populate('student bus route').sort({ markedAt: -1 }));
+exports.getTodayAttendance = async (req, res) => ok(res, (await Attendance.find({ driver: req.user.id, date: day() }).populate('student bus route').populate('assignment', 'busPassId').sort({ markedAt: -1 })).map(withBusPass));
 exports.reportProblem = async (req, res) => {
   const driver = req.account;
   if (!driver.assignedBus) fail(409, 'You need an assigned bus to report a problem.');

@@ -3,6 +3,7 @@ const Driver = require('../../database/models/Driver');
 const Admin = require('../../database/models/Admin');
 const { fail, text, pick } = require('../utils/http');
 const { emailPattern, phonePattern } = require('../../database/helpers/account');
+const { enrollmentPattern, studentEmail } = require('../utils/identifiers');
 const models = Object.freeze({ student: Student, driver: Driver, admin: Admin });
 const validRole = role => { if (typeof role !== 'string' || !Object.hasOwn(models, role)) fail(400, 'Choose student, driver or admin.'); return role; };
 const email = value => { const normalized = text(value, 'Email', { max: 254 }).toLowerCase(); if (!emailPattern.test(normalized)) fail(400, 'Enter a valid email address.'); return normalized; };
@@ -19,6 +20,10 @@ function registration(body) {
     ...pick(body, ['semester']),
   });
   else Object.assign(data, { email: email(body.email), licenseNumber: text(body.licenseNumber, 'License number', { max: 60 }).toUpperCase() });
+  if (role === 'student') {
+    if (!enrollmentPattern.test(data.studentId)) fail(400, 'Use an enrollment number such as 25BT04001, 25BT04D240, 25BC03001 or 25BB03001.');
+    if (data.collegeEmail !== studentEmail(data.studentId)) fail(400, 'University email must be the lowercase enrollment number followed by @gsfcuniversity.ac.in.');
+  }
   return { role, data };
 }
 function identity(account, role) { return { _id: account._id, name: account.name, email: role === 'student' ? account.collegeEmail : account.email, role }; }

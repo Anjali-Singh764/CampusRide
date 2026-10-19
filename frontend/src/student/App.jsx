@@ -4,23 +4,8 @@ import TransportRequestStatus from "./TransportRequestStatus";
 import { useAuth } from "../common/context/AuthContext";
 import { apiRequest } from "./api";
 import "./styles.css";
-
-// ── GSFC University Routes 2026-27 ───────────────────────────────────────────
-const ROUTES = [
-  { id: "ROUTE-1",  busNumber: "GJ-16-AU-4788", driverName: "Mr. Rajesh Patel",    stops: ["Soma Talav (BPC Pump)", "Gurukul Char Rasta", "Bapod Police St", "Super Bekery", "GSFC University"] },
-  { id: "ROUTE-2",  busNumber: "GJ-06-BX-3670", driverName: "Mr. Suresh Sharma",   stops: ["Parivar Char Rasta", "Vrundavan Circle", "Sardar Estate (SS)", "Earth Icon", "Amit Nagar", "GSFC University"] },
-  { id: "ROUTE-3",  busNumber: "GJ-06-BV-7875", driverName: "Mr. Dinesh Verma",    stops: ["Khodiyar Nagar", "Airport Circle", "Golden Chokadi", "Dena Chokadi", "GSFC University"] },
-  { id: "ROUTE-4",  busNumber: "GJ-06-AX-3348", driverName: "Mr. Mahesh Yadav",    stops: ["Chankyapuri", "Abhilasha Char Rasta", "Harni Gada Circle", "GSFC University"] },
-  { id: "ROUTE-5",  busNumber: "GJ-16-AU-4890", driverName: "Mr. Ramesh Chauhan",  stops: ["Earth Icon", "Jagdish Farshan", "Miletry Boys", "Amit Nagar", "L & T Circle", "GSFC University"] },
-  { id: "ROUTE-6",  busNumber: "GJ-16-BV-7584", driverName: "Mr. Nilesh Solanki",  stops: ["Voltamp Company", "Maneja Crossing", "Hanuman Temple (Mak)", "Novino", "GSFC University"] },
-  { id: "ROUTE-7",  busNumber: "GJ-16-AU-1390", driverName: "Mr. Hitesh Rathod",   stops: ["Ravi Park", "Gamgasagar", "Kabir Complex", "Polo Ground", "Susen Circle", "GSFC University"] },
-  { id: "ROUTE-8",  busNumber: "GJ-06-BV-7989", driverName: "Mr. Bhavesh Joshi",   stops: ["Darbar Chowkdi", "Pramukh Prasad / Pramukh Darshan", "Avdhut Fatak / JL Baug Fatak", "Kalaghoda", "Mahesana Nagar Circle", "GSFC University"] },
-  { id: "ROUTE-9",  busNumber: "GJ-06-BV-2915", driverName: "Mr. Alpesh Trivedi",  stops: ["Sarswati Complex", "Tulsidham", "Raj Mahel Gate", "Fatehgunj - 808", "Yogniketan", "Nizampura - Tasty Vadapav", "GSFC University"] },
-  { id: "ROUTE-10", busNumber: "GJ-16-AU-3840", driverName: "Mr. Kalpesh Makwana", stops: ["Khekholi Circle", "Atladra", "Kia Moter", "Sun Pharma Road", "Tandalja", "GSFC University"] },
-  { id: "ROUTE-11", busNumber: "GJ-06-AX-1826", driverName: "Mr. Pratik Desai",    stops: ["Hari Nagar Char Rasta", "Nandalay Circle", "Zansi Ki Rani", "Jain Derasar", "Dashama Chokdi", "Iti Gorwa", "Panchvati Circle", "GSFC University"] },
-  { id: "ROUTE-12", busNumber: "GJ-06-BV-6129", driverName: "Mr. Jigar Shah",      stops: ["Akshar Chowk", "Devdeep Nagar", "Vasna Circle - Khteteshwar", "Swaminarayan Mandir", "Time Circle", "Chhani Jakat Naka", "Chhani Canal", "Chhani Gurudwara", "GSFC University"] },
-  { id: "ROUTE-13", busNumber: "GJ-06-BV-6527", driverName: "Mr. Vishal Pandya",   stops: ["Nilamber Circle", "Yash Complex", "Natubhai Circle", "Chakli Circle", "Trident Circle", "Genda Circle", "GSFC University"] },
-];
+import { getApiError } from "../common/services/api";
+import AttendanceChart from "../common/components/AttendanceChart";
 
 export default function StudentApp() {
   const { user, logout } = useAuth();
@@ -40,13 +25,15 @@ export default function StudentApp() {
   const [dashData, setDashData]     = useState(null);
   const [transportReq, setTransportReq] = useState(null);
   const [assignment, setAssignment] = useState(null);
-  const [busPass, setBusPass]       = useState(null); // local-only for Apply form state
-  const [loading, setLoading]       = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [revision, setRevision] = useState(0);
 
   // Fetch all student data on mount
   useEffect(() => {
     let cancelled = false;
     async function fetchAll() {
+      setLoading(true); setLoadError("");
       try {
         const [profileRes, dashRes, reqRes] = await Promise.allSettled([
           apiRequest("/students/profile"),
@@ -55,6 +42,8 @@ export default function StudentApp() {
         ]);
 
         if (cancelled) return;
+        for (const result of [profileRes, dashRes]) if (result.status === 'rejected') throw result.reason;
+        if (reqRes.status === 'rejected' && reqRes.reason.response?.status !== 404) throw reqRes.reason;
 
         if (profileRes.status === "fulfilled" && profileRes.value?.success) {
           const d = profileRes.value.data;
@@ -79,14 +68,16 @@ export default function StudentApp() {
           setTransportReq(reqRes.value.data);
         }
       } catch (e) {
-        // non-fatal
+        if (!cancelled) setLoadError(getApiError(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     fetchAll();
     return () => { cancelled = true; };
-  }, []);
+  }, [revision]);
+
+  if (loadError) return <div className="student-portal"><div className="panel" role="alert"><p>{loadError}</p><button className="primary-button" onClick={() => setRevision(v => v + 1)}>Retry</button></div></div>;
 
   function handleLogout() {
     logout();
@@ -132,7 +123,7 @@ export default function StudentApp() {
 
         <main className="content">
           {page === "dashboard"      && <Dashboard profile={profile} dashData={dashData} setPage={setPage} />}
-          {page === "apply"          && <ApplyPass transportReq={transportReq} setTransportReq={setTransportReq} setPage={setPage} />}
+          {page === "apply"          && <ApplyPass transportReq={transportReq} setTransportReq={value => { setTransportReq(value); setDashData(previous => ({ ...previous, transportRequest: value })); }} setPage={setPage} />}
           {page === "pass"           && <MyBusPass profile={profile} assignment={assignment} transportReq={transportReq} setPage={setPage} />}
           {page === "transport"      && <Transport assignment={assignment} />}
           {page === "profile"        && <Profile profile={profile} setProfile={setProfile} />}
@@ -167,6 +158,8 @@ function Dashboard({ profile, dashData, setPage }) {
         <Card title="Attendance"    value={att.total > 0 ? `${att.percentage ?? 0}%` : "—"} icon="◷" />
       </section>
 
+      <div className="panel"><AttendanceChart title="My Attendance — Last 30 Days" data={dashData?.attendanceTrend} /></div>
+
       <section className="panel">
         <h2>Bus Pass Application</h2>
         {req ? (
@@ -200,7 +193,6 @@ function Dashboard({ profile, dashData, setPage }) {
 function ApplyPass({ transportReq, setTransportReq, setPage }) {
   const [selectedRoute, setSelectedRoute] = useState("");
   const [pickupStop, setPickupStop]       = useState("");
-  const [termDuration, setTermDuration]   = useState("");
   const [submitting, setSubmitting]       = useState(false);
   const [error, setError]                 = useState("");
   const [pickupPoints, setPickupPoints]   = useState([]);
@@ -210,21 +202,16 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
   useEffect(() => {
     apiRequest("/students/pickup-points")
       .then(res => { if (res?.success) setPickupPoints(res.data); })
-      .catch(() => {})
+      .catch(e => setError(getApiError(e)))
       .finally(() => setPpLoading(false));
   }, []);
 
-  const route           = ROUTES.find(r => r.id === selectedRoute);
-  const availableStops  = route ? route.stops.filter(s => s !== "GSFC University") : [];
-
-  // Find backend pickup point ID matching selected stop
-  function getPickupPointId() {
-    const match = pickupPoints.find(pp =>
-      pp.name.toLowerCase().includes(pickupStop.toLowerCase()) ||
-      pickupStop.toLowerCase().includes(pp.name.toLowerCase())
-    );
-    return match?._id || null;
-  }
+  const routes = [...new Map(pickupPoints.filter(p => p.route).map(p => [p.route._id, p.route])).values()];
+  const route = routes.find(r => r._id === selectedRoute);
+  const availableStops = pickupPoints.filter(p => p.route?._id === selectedRoute).sort((a,b) => a.sequence - b.sequence);
+  const selectedPoint = availableStops.find(p => p._id === pickupStop);
+  const stops = [...availableStops.map(p => p.name), ...(route ? [route.endPoint] : [])];
+  function getPickupPointId() { return selectedPoint?._id || null; }
 
   if (transportReq && ["pending", "approved"].includes(transportReq.status)) {
     return (
@@ -247,11 +234,6 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
     try {
       let pickupPointId = getPickupPointId();
 
-      // If no match found in DB, submit with first available pickup point
-      if (!pickupPointId && pickupPoints.length > 0) {
-        pickupPointId = pickupPoints[0]._id;
-      }
-
       if (!pickupPointId) {
         setError("No pickup points are available. Please contact the admin.");
         return;
@@ -269,7 +251,7 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
         setError(res?.message || "Failed to submit request.");
       }
     } catch (e) {
-      setError(e?.message || "Failed to submit. Please try again.");
+      setError(getApiError(e));
     } finally {
       setSubmitting(false);
     }
@@ -286,9 +268,9 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
           <label>Select Route</label>
           <select required value={selectedRoute} onChange={e => { setSelectedRoute(e.target.value); setPickupStop(""); }}>
             <option value="">— Select your route —</option>
-            {ROUTES.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.id.replace("ROUTE-", "Route ")} – {r.stops[0]}
+            {routes.map(r => (
+              <option key={r._id} value={r._id}>
+                {r.routeCode} – {r.startPoint}
               </option>
             ))}
           </select>
@@ -298,16 +280,16 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
               <label>Select Your Boarding Stop</label>
               <select required value={pickupStop} onChange={e => setPickupStop(e.target.value)}>
                 <option value="">— Select your boarding stop —</option>
-                {availableStops.map(stop => <option key={stop} value={stop}>{stop}</option>)}
+                {availableStops.map(stop => <option key={stop._id} value={stop._id}>{stop.name}</option>)}
               </select>
 
               <div className="route-preview">
-                <p className="route-preview-label">All Stops on {selectedRoute.replace("ROUTE-", "Route ")}</p>
+                <p className="route-preview-label">All Stops on {route?.routeCode}</p>
                 <ol className="stops">
-                  {route.stops.map(stop => (
-                    <li key={stop} className={stop === pickupStop ? "stop-selected" : ""}>
+                  {stops.map(stop => (
+                    <li key={stop} className={stop === selectedPoint?.name ? "stop-selected" : ""}>
                       {stop}
-                      {stop === pickupStop && <span className="stop-tag boarding">Your Stop</span>}
+                      {stop === selectedPoint?.name && <span className="stop-tag boarding">Your Stop</span>}
                       {stop === "GSFC University" && <span className="stop-tag">Destination</span>}
                     </li>
                   ))}
@@ -316,16 +298,11 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
             </>
           )}
 
-          <label>Term Duration</label>
-          <select required value={termDuration} onChange={e => setTermDuration(e.target.value)}>
-            <option value="">— Select duration —</option>
-            <option>January – June 2026</option>
-            <option>July – December 2026</option>
-            <option>Full Academic Year 2026-27</option>
-          </select>
 
-          {error && <p className="error">{error}</p>}
-          <button className="primary-button" type="submit" disabled={submitting}>
+          {ppLoading && <p role="status">Loading pickup points…</p>}
+          {!ppLoading && !routes.length && !error && <p>No pickup points are available. Please contact transport administration.</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="primary-button" type="submit" disabled={submitting || ppLoading}>
             {submitting ? "Submitting…" : "Submit Application"}
           </button>
         </form>
@@ -457,7 +434,7 @@ function Profile({ profile, setProfile }) {
         setError(res?.message || "Update failed.");
       }
     } catch (e) {
-      setError(e?.message || "Update failed.");
+      setError(getApiError(e));
     } finally {
       setSaving(false);
     }

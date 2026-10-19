@@ -7,6 +7,7 @@ const PickupPoint = require('../../database/models/PickupPoint');
 const TransportRequest = require('../../database/models/TransportRequest');
 const BusAssignment = require('../../database/models/BusAssignment');
 const { fail, found, id, sameId } = require('../utils/http');
+const { routeNumber, busPassId: formatPass } = require('../utils/identifiers');
 
 async function allocate(body, adminId) {
   const studentId = id(body.studentId, 'student ID');
@@ -24,10 +25,17 @@ async function allocate(body, adminId) {
     if (!(await TransportRequest.exists({ student: studentId, pickupPoint: pickupPointId, requestedRoute: routeId, status: 'approved' }).session(session))) fail(409, 'An approved transport request for this pickup point is required.');
     if (await BusAssignment.exists({ student: studentId, status: 'active' }).session(session)) fail(409, 'Student already has an active assignment.');
     // Writing the bus serializes concurrent allocations; transaction retries see fresh capacity.
-    const reserved = await Bus.findByIdAndUpdate(busId, { $inc: { assignmentSequence: 1 } }, { returnDocument: 'after', session });
+    await Bus.findByIdAndUpdate(busId, { $inc: { assignmentSequence: 1 } }, { returnDocument: 'after', session });
     const occupied = await BusAssignment.countDocuments({ bus: busId, status: 'active' }).session(session);
     if (occupied >= bus.capacity) fail(409, 'This bus has reached its capacity.');
-    const busPassId = `GSFC-${bus.busNumber}-${String(reserved.assignmentSequence).padStart(3, '0')}`;
+    let prefix;
+    try { prefix = `GSFC-${routeNumber(route.routeCode)}-`; } catch { fail(400, 'Route code must end in a route number from 1 to 13.'); }
+    // Lock the route as well as the bus. Retained inactive assignments reserve their IDs.
+    await Route.updateOne({ _id: routeId }, { $inc: { __v: 1 } }, { session });
+    const latest = await BusAssignment.findOne({ busPassId: { $regex: `^${prefix}\\d{3}$` } }).sort({ busPassId: -1 }).session(session);
+    const sequence = latest ? Number(latest.busPassId.slice(-3)) + 1 : 1;
+    if (sequence > 999) fail(409, 'This route has exhausted its three-digit bus pass sequence.');
+    const busPassId = formatPass(route.routeCode, sequence);
     const [assignment] = await BusAssignment.create([{ student: studentId, bus: busId, route: routeId, pickupPoint: pickupPointId, busPassId, assignedBy: adminId }], { session });
     student.transportStatus = 'approved';
     await student.save({ session });
