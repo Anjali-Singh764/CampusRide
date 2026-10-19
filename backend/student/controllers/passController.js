@@ -8,6 +8,7 @@ const BusAssignment = require('../../database/models/BusAssignment');
 const Attendance = require('../../database/models/Attendance');
 const { ok, fail, found, id, pick, text } = require('../../common/utils/http');
 const { phone } = require('../../common/services/accounts');
+const { dateFilter, attendanceTrend } = require('../../common/services/attendanceAnalytics');
 
 // ─── PROFILE ─────────────────────────────────────────────────────────────────
 
@@ -122,22 +123,7 @@ exports.getAttendance = async (req, res) => {
     filter.status = s;
   }
 
-  if (req.query.date) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(req.query.date)) fail(400, 'Date must use YYYY-MM-DD format.');
-    const d = new Date(`${req.query.date}T00:00:00.000Z`);
-    if (!Number.isFinite(d.getTime())) fail(400, 'Invalid date.');
-    filter.date = d;
-  }
-
-  if (req.query.month) {
-    const m = parseInt(req.query.month, 10);
-    if (!Number.isInteger(m) || m < 1 || m > 12) fail(400, 'Month must be 1–12.');
-    const year = req.query.year ? parseInt(req.query.year, 10) : new Date().getFullYear();
-    filter.date = {
-      $gte: new Date(Date.UTC(year, m - 1, 1)),
-      $lt: new Date(Date.UTC(year, m, 1)),
-    };
-  }
+  Object.assign(filter, dateFilter(req.query));
 
   const records = await Attendance.find(filter)
     .populate('bus', 'busNumber registrationNumber')
@@ -153,7 +139,7 @@ exports.getDashboard = async (req, res) => {
   const studentId = req.user.id;
 
   // Run all queries in parallel
-  const [request, assignment, attendanceCounts] = await Promise.all([
+  const [request, assignment, attendanceCounts, trend] = await Promise.all([
     TransportRequest.findOne({ student: studentId })
       .sort({ createdAt: -1 })
       .populate('pickupPoint', 'name pickupTime')
@@ -168,6 +154,7 @@ exports.getDashboard = async (req, res) => {
       { $match: { student: new mongoose.Types.ObjectId(studentId) } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
+    attendanceTrend(new mongoose.Types.ObjectId(studentId), 30),
   ]);
 
   // Summarise attendance counts
@@ -176,6 +163,7 @@ exports.getDashboard = async (req, res) => {
   const totalCount = presentCount + absentCount;
 
   return ok(res, {
+    attendanceTrend: trend,
     student: {
       name: req.account.name,
       studentId: req.account.studentId,

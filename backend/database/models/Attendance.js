@@ -5,7 +5,7 @@ const schema = new mongoose.Schema({
   bus: { type: mongoose.Schema.Types.ObjectId, ref: 'Bus', required: true },
   route: { type: mongoose.Schema.Types.ObjectId, ref: 'Route', required: true },
   pickupPoint: { type: mongoose.Schema.Types.ObjectId, ref: 'PickupPoint', required: true },
-  busPassId: { type: String, required: true, trim: true },
+  assignment: { type: mongoose.Schema.Types.ObjectId, ref: 'BusAssignment', required: true },
   // A campus calendar day represented by UTC midnight, never a timestamp.
   date: { type: Date, required: true, set: value => { const date = new Date(value); if (Number.isFinite(date.getTime())) date.setUTCHours(0, 0, 0, 0); return date; } },
   boardingTime: { type: Date, default: null },

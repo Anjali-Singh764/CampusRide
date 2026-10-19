@@ -4,9 +4,13 @@ import DataTable from '../components/DataTable';
 import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import Icon from '../../common/components/Icon';
-import { dashboardOverview, initialRequests } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { requestRow } from '../services/adminApi';
+import AttendanceChart from '../../common/components/AttendanceChart';
 
 export default function AdminDashboard() {
+  const { data: { dashboard: dashboardOverview }, loading, error, refresh, saving } = useAdminData('dashboard');
   const [selectedRequest, setSelectedRequest] = useState(null);
 
   const columns = [
@@ -37,12 +41,14 @@ export default function AdminDashboard() {
   ];
 
   const busAvail = dashboardOverview.busAvailability;
-  const activePct = Math.round((busAvail.active / busAvail.total) * 100);
-  const maintPct = Math.round((busAvail.maintenance / busAvail.total) * 100);
-  const inactPct = Math.round((busAvail.inactive / busAvail.total) * 100);
+  const activePct = Math.round((busAvail.active / (busAvail.total || 1)) * 100);
+  const maintPct = Math.round((busAvail.maintenance / (busAvail.total || 1)) * 100);
+  const inactPct = Math.round((busAvail.inactive / (busAvail.total || 1)) * 100);
+
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
 
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Page Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -79,6 +85,8 @@ export default function AdminDashboard() {
         />
       </div>
 
+      <div className="admin-card" style={{ padding: 24, marginBottom: 24 }}><AttendanceChart title="Student Attendance — Last 7 Days" data={dashboardOverview.attendanceTrend} /></div>
+
       {/* Second Section: Recent Transport Requests */}
       <div className="admin-card" style={{ marginBottom: '28px' }}>
         <div className="admin-card-header">
@@ -87,7 +95,7 @@ export default function AdminDashboard() {
         </div>
         <DataTable
           columns={columns}
-          data={initialRequests.slice(0, 5)}
+          data={dashboardOverview.recentRequests.map(requestRow)}
           keyField="id"
           emptyMessage="No recent transport requests."
         />

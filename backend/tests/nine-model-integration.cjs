@@ -62,7 +62,7 @@ async function main() {
   });
   await new Promise(resolve => server.listen(serve ? 5000 : 0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
-  const accountData = (role, index = 1) => ({ role, name: `Campus ${role} ${index}`, password, phone: '9876543210', ...(role === 'student' ? { studentId: `ENR${index}`, collegeEmail: `student${index}@campus.example`, department: 'Computer Engineering' } : { email: `driver${index}@campus.example`, licenseNumber: `DL${index}` }) });
+  const accountData = (role, index = 1) => ({ role, name: `Campus ${role} ${index}`, password, phone: '9876543210', ...(role === 'student' ? { studentId: `26BT04${String(index).padStart(3, '0')}`, collegeEmail: `26bt04${String(index).padStart(3, '0')}@gsfcuniversity.ac.in`, department: 'Computer Engineering' } : { email: `driver${index}@gsfcuniversity.ac.in`, licenseNumber: `DL${index}` }) });
   const accounts = {};
   for (const role of ['student', 'driver']) {
     const signup = await request('/api/auth/signup', { method: 'POST', body: accountData(role) });
@@ -77,8 +77,8 @@ async function main() {
     record.name = `Updated ${record.name}`; await record.save();
     check(`${role} profile saves preserve hash`, record.password, hash);
     check(`${role} duplicate registration`, (await request('/api/auth/signup', { method: 'POST', body: accountData(role) })).status, 409);
-    const duplicateId = { ...accountData(role), ...(role === 'student' ? { collegeEmail: 'other@campus.example' } : { email: 'other@campus.example' }) };
-    check(`${role} duplicate identifier`, (await request('/api/auth/signup', { method: 'POST', body: duplicateId })).status, 409);
+    const duplicateId = { ...accountData(role), ...(role === 'student' ? { collegeEmail: 'other@gsfcuniversity.ac.in' } : { email: 'other@gsfcuniversity.ac.in' }) };
+    check(`${role} identifier/email pairing validation`, (await request('/api/auth/signup', { method: 'POST', body: duplicateId })).status, role === 'student' ? 400 : 409);
   }
   const admin = await Admin.create({ name: 'Campus admin', email: 'admin@campus.example', password });
   accounts.admin = { _id: String(admin._id), email: admin.email, role: 'admin' };
@@ -106,13 +106,13 @@ async function main() {
   const asAdmin = (url, body, method = body ? 'POST' : 'GET') => request(`/api/admin${url}`, { token: accounts.admin.token, body, method });
   const asStudent = (url, body, method = body ? 'POST' : 'GET') => request(`/api/student${url}`, { token: accounts.student.token, body, method });
   const asDriver = (url, body, method = body ? 'POST' : 'GET') => request(`/api/driver${url}`, { token: accounts.driver.token, body, method });
-  check('student profile', (await asStudent('/profile')).data.studentId, 'ENR1');
+  check('student profile', (await asStudent('/profile')).data.studentId, '26BT04001');
   check('profile update', (await asStudent('/profile', { phone: '9123456789', role: 'admin', transportStatus: 'approved' }, 'PUT')).data.phone, '9123456789');
   check('student cannot change transport status', (await asStudent('/profile')).data.transportStatus, 'pending');
   check('invalid phone rejected', (await asStudent('/profile', { phone: 'wrong' }, 'PUT')).status, 400);
   check('driver profile', (await asDriver('/profile')).data.licenseNumber, 'DL1');
   check('unassigned driver dashboard', (await asDriver('/dashboard')).data.assignedStudents, 0);
-  check('empty student assignment', (await asStudent('/buspasses/my')).data, null);
+  check('empty student assignment', (await asStudent('/buspasses/my')).status, 404);
   check('admin student listing', (await asAdmin('/students')).data.length, 1);
   check('admin driver listing', (await asAdmin('/drivers')).data.length, 1);
   check('invalid ObjectId', (await asAdmin('/buses/invalid')).status, 400);
@@ -134,13 +134,13 @@ async function main() {
   const request1 = await asStudent('/passes', { pickupPoint: pickup._id });
   check('transport request creation', request1.status, 201);
   check('transport request owner', request1.data.student, accounts.student._id);
-  check('transport request derives route', request1.data.requestedRoute, route._id);
+  check('transport request derives route', String(request1.data.requestedRoute._id || request1.data.requestedRoute), String(route._id));
   check('duplicate transport request blocked', (await asStudent('/passes', { pickupPoint: pickup._id })).status, 409);
   const allocateBody = { studentId: accounts.student._id, busId: bus._id, routeId: route._id, pickupPointId: pickup._id };
   check('unapproved allocation rejected', (await asAdmin('/students/allocate', allocateBody)).status, 409);
   check('pending request listing', (await asAdmin('/transport-requests/pending')).data.length, 1);
   check('request approval', (await asAdmin(`/transport-requests/${request1.data._id}/approve`, {}, 'PUT')).status, 200);
-  check('review references direct admin', (await asStudent('/passes/my')).data[0].reviewedBy, accounts.admin._id);
+  check('review references direct admin', String((await asStudent('/passes/my')).data.reviewedBy), accounts.admin._id);
   check('double review rejected', (await asAdmin(`/transport-requests/${request1.data._id}/reject`, { rejectionReason: 'Already reviewed' }, 'PUT')).status, 409);
   const assignment = await asAdmin('/students/allocate', allocateBody);
   check('assignment creation', assignment.status, 201);

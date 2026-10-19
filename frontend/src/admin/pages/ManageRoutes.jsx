@@ -4,12 +4,14 @@ import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../../common/components/Icon';
-import { initialRoutes } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { saveRecord, deleteRecord } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManageRoutes() {
   const { showToast } = useAdminToast();
-  const [routes, setRoutes] = useState(initialRoutes);
+  const { data: { routes }, loading, error, refresh, run, saving } = useAdminData('routes');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,36 +88,16 @@ export default function ManageRoutes() {
   const handleSaveRoute = (e) => {
     e.preventDefault();
     const errors = validateForm();
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    if (editingRoute) {
-      setRoutes((prev) =>
-        prev.map((r) =>
-          r.id === editingRoute.id ? { ...r, ...formData } : r
-        )
-      );
-      showToast('Route updated successfully.', 'success');
-    } else {
-      const newRoute = {
-        id: `RT-00${routes.length + 1}`,
-        ...formData,
-        pickupPoints: 4,
-      };
-      setRoutes((prev) => [newRoute, ...prev]);
-      showToast('Route added successfully.', 'success');
-    }
-
-    setIsFormModalOpen(false);
+    if (Object.keys(errors).length) { setFormErrors(errors); return; }
+    void run(async () => {
+      await saveRecord('routes', editingRoute?.id, { routeName: formData.routeName, routeCode: formData.routeCode, startPoint: formData.startPoint, endPoint: formData.endPoint, timings: formData.timing, status: formData.status.toLowerCase() });
+      setIsFormModalOpen(false);
+    }, 'Route saved successfully.');
   };
 
   const handleDeleteConfirm = () => {
     if (!deletingRoute) return;
-    setRoutes((prev) => prev.filter((r) => r.id !== deletingRoute.id));
-    showToast('Route deleted successfully.', 'success');
-    setDeletingRoute(null);
+    void run(async () => { await deleteRecord('routes', deletingRoute.id); setDeletingRoute(null); }, 'Route deleted successfully.');
   };
 
   const columns = [
@@ -180,8 +162,10 @@ export default function ManageRoutes() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">

@@ -4,17 +4,14 @@ import DataTable from '../components/DataTable';
 import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import Icon from '../../common/components/Icon';
-import {
-  initialAssignments,
-  initialBuses,
-  initialRoutes,
-  initialPickupPoints,
-} from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { saveRecord } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManageAssignments() {
   const { showToast } = useAdminToast();
-  const [assignments, setAssignments] = useState(initialAssignments);
+  const { data: { assignments, buses, routes, pickupPoints }, loading, error, refresh, run, saving } = useAdminData('assignments,buses,routes,pickupPoints');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,15 +59,9 @@ export default function ManageAssignments() {
     });
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = e => {
     e.preventDefault();
-    setAssignments((prev) =>
-      prev.map((a) =>
-        a.id === editingAssignment.id ? { ...a, ...editFormData } : a
-      )
-    );
-    showToast('Assignment updated successfully.', 'success');
-    setEditingAssignment(null);
+    void run(async () => { await saveRecord('assignments', editingAssignment.id, { status: editFormData.status.toLowerCase() }); setEditingAssignment(null); }, 'Assignment status updated.');
   };
 
   const columns = [
@@ -129,8 +120,10 @@ export default function ManageAssignments() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -176,7 +169,7 @@ export default function ManageAssignments() {
             aria-label="Filter by bus"
           >
             <option value="All">All Buses</option>
-            {initialBuses.map((b) => (
+            {buses.map((b) => (
               <option key={b.id} value={b.busNumber}>
                 {b.busNumber}
               </option>
@@ -190,7 +183,7 @@ export default function ManageAssignments() {
             aria-label="Filter by route"
           >
             <option value="All">All Routes</option>
-            {initialRoutes.map((r) => (
+            {routes.map((r) => (
               <option key={r.id} value={r.routeName}>
                 {r.routeName}
               </option>
@@ -307,12 +300,12 @@ export default function ManageAssignments() {
                 <label className="admin-form-label">Bus</label>
                 <select
                   className="admin-form-select"
-                  value={editFormData.bus}
+                  disabled value={editFormData.bus}
                   onChange={(e) =>
                     setEditFormData({ ...editFormData, bus: e.target.value })
                   }
                 >
-                  {initialBuses.map((b) => (
+                  {buses.map((b) => (
                     <option key={b.id} value={b.busNumber}>
                       {b.busNumber}
                     </option>
@@ -324,12 +317,12 @@ export default function ManageAssignments() {
                 <label className="admin-form-label">Route</label>
                 <select
                   className="admin-form-select"
-                  value={editFormData.route}
+                  disabled value={editFormData.route}
                   onChange={(e) =>
                     setEditFormData({ ...editFormData, route: e.target.value })
                   }
                 >
-                  {initialRoutes.map((r) => (
+                  {routes.map((r) => (
                     <option key={r.id} value={r.routeName}>
                       {r.routeName}
                     </option>
@@ -343,7 +336,7 @@ export default function ManageAssignments() {
                 <label className="admin-form-label">Pickup Point</label>
                 <select
                   className="admin-form-select"
-                  value={editFormData.pickupPoint}
+                  disabled value={editFormData.pickupPoint}
                   onChange={(e) =>
                     setEditFormData({
                       ...editFormData,
@@ -351,7 +344,7 @@ export default function ManageAssignments() {
                     })
                   }
                 >
-                  {initialPickupPoints.map((p) => (
+                  {pickupPoints.map((p) => (
                     <option key={p.id} value={p.pickupPoint}>
                       {p.pickupPoint}
                     </option>

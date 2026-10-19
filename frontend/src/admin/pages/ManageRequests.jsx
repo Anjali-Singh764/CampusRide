@@ -4,17 +4,14 @@ import DataTable from '../components/DataTable';
 import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import Icon from '../../common/components/Icon';
-import {
-  initialRequests,
-  initialBuses,
-  initialRoutes,
-  initialPickupPoints,
-} from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { api } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManageRequests() {
   const { showToast } = useAdminToast();
-  const [requests, setRequests] = useState(initialRequests);
+  const { data: { requests, buses, routes, pickupPoints }, loading, error, refresh, run, saving } = useAdminData('requests,buses,routes,pickupPoints');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -30,9 +27,9 @@ export default function ManageRequests() {
   // Approve / Assignment Modal state
   const [approvingRequest, setApprovingRequest] = useState(null);
   const [approvalData, setApprovalData] = useState({
-    bus: initialBuses[0]?.busNumber || '',
-    route: initialRoutes[0]?.routeName || '',
-    pickupPoint: initialPickupPoints[0]?.pickupPoint || '',
+    bus: buses[0]?.busNumber || '',
+    route: routes[0]?.routeName || '',
+    pickupPoint: pickupPoints[0]?.pickupPoint || '',
   });
 
   // Stat counts
@@ -63,71 +60,27 @@ export default function ManageRequests() {
     setRejectionError('');
   };
 
-  const handleConfirmReject = (e) => {
+  const handleConfirmReject = e => {
     e.preventDefault();
-    if (!rejectionReason.trim()) {
-      setRejectionError('Rejection reason is mandatory before submitting.');
-      return;
-    }
-
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === rejectingRequest.id
-          ? {
-              ...r,
-              status: 'Rejected',
-              rejectionReason: rejectionReason.trim(),
-            }
-          : r
-      )
-    );
-
-    showToast('Request rejected.', 'error');
-    setRejectingRequest(null);
-    if (viewingRequest?.id === rejectingRequest.id) {
-      setViewingRequest(null);
-    }
+    if (!rejectionReason.trim()) { setRejectionError('Rejection reason is required.'); return; }
+    void run(async () => { await api.put('/admin/transport-requests/' + rejectingRequest.id + '/reject', { rejectionReason }); setRejectingRequest(null); setViewingRequest(null); }, 'Request rejected.');
   };
-
-  // Handle open Approve Modal
-  const handleOpenApprove = (req) => {
+  const handleOpenApprove = req => {
+    const route = routes.find(r => r.id === req.routeId);
+    const bus = buses.find(b => b.id === route?.assignedBusId);
     setApprovingRequest(req);
-    setApprovalData({
-      bus: initialBuses[0]?.busNumber || 'Bus 101',
-      route: initialRoutes[0]?.routeName || 'North Campus Express',
-      pickupPoint: req.pickupPoint || initialPickupPoints[0]?.pickupPoint,
-    });
+    setApprovalData({ bus: bus?.busNumber || '', route: route?.routeName || '', pickupPoint: req.pickupPoint });
   };
-
-  // Generate Bus Pass ID preview
-  const generatedPassId = useMemo(() => {
-    if (!approvingRequest) return '';
-    const code =
-      approvingRequest.enrollmentNumber.replace(/\D/g, '').slice(-3) || '001';
-    return `CAMP-PASS-${code}`;
-  }, [approvingRequest]);
-
+  const generatedPassId = 'Assigned automatically when saved';
   const handleConfirmApprove = () => {
     if (!approvingRequest) return;
-
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === approvingRequest.id
-          ? {
-              ...r,
-              status: 'Approved',
-              busPassId: generatedPassId,
-              pickupPoint: approvalData.pickupPoint,
-            }
-          : r
-      )
-    );
-
-    showToast('Request approved.', 'success');
-    setApprovingRequest(null);
-    if (viewingRequest?.id === approvingRequest.id) {
-      setViewingRequest(null);
-    }
+    const route = routes.find(r => r.id === approvingRequest.routeId);
+    if (!route?.assignedBusId) { showToast('Assign a bus to the requested route first.', 'error'); return; }
+    void run(async () => {
+      if (approvingRequest.status === 'Pending') await api.put('/admin/transport-requests/' + approvingRequest.id + '/approve');
+      await api.post('/admin/students/allocate', { studentId: approvingRequest.studentId, busId: route.assignedBusId, routeId: approvingRequest.routeId, pickupPointId: approvingRequest.pickupPointId });
+      setApprovingRequest(null); setViewingRequest(null);
+    }, 'Request approved and bus pass assigned.');
   };
 
   const columns = [
@@ -164,7 +117,7 @@ export default function ManageRequests() {
           >
             <Icon name="eye" size={15} />
           </button>
-          {req.status === 'Pending' && (
+          {(req.status === 'Pending' || (req.status === 'Approved' && !req.busPassId)) && (
             <>
               <button
                 type="button"
@@ -179,7 +132,7 @@ export default function ManageRequests() {
                 type="button"
                 className="admin-action-btn admin-action-btn-danger"
                 title="Reject Request"
-                onClick={() => handleOpenReject(req)}
+                disabled={req.status !== 'Pending' || saving} onClick={() => handleOpenReject(req)}
                 aria-label={`Reject request ${req.id}`}
               >
                 <Icon name="x" size={15} />
@@ -191,8 +144,10 @@ export default function ManageRequests() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -440,7 +395,7 @@ export default function ManageRequests() {
               <button
                 type="button"
                 className="admin-btn admin-btn-primary"
-                onClick={handleConfirmApprove}
+                disabled={saving} onClick={handleConfirmApprove}
               >
                 Approve & Assign
               </button>
@@ -485,12 +440,12 @@ export default function ManageRequests() {
                 <label className="admin-form-label">Select Bus</label>
                 <select
                   className="admin-form-select"
-                  value={approvalData.bus}
+                  disabled value={approvalData.bus}
                   onChange={(e) =>
                     setApprovalData({ ...approvalData, bus: e.target.value })
                   }
                 >
-                  {initialBuses.map((b) => (
+                  {buses.map((b) => (
                     <option key={b.id} value={b.busNumber}>
                       {b.busNumber} ({b.capacity} seats - {b.status})
                     </option>
@@ -502,12 +457,12 @@ export default function ManageRequests() {
                 <label className="admin-form-label">Select Route</label>
                 <select
                   className="admin-form-select"
-                  value={approvalData.route}
+                  disabled value={approvalData.route}
                   onChange={(e) =>
                     setApprovalData({ ...approvalData, route: e.target.value })
                   }
                 >
-                  {initialRoutes.map((r) => (
+                  {routes.map((r) => (
                     <option key={r.id} value={r.routeName}>
                       {r.routeName} ({r.routeCode})
                     </option>
@@ -520,7 +475,7 @@ export default function ManageRequests() {
               <label className="admin-form-label">Pickup Point</label>
               <select
                 className="admin-form-select"
-                value={approvalData.pickupPoint}
+                disabled value={approvalData.pickupPoint}
                 onChange={(e) =>
                   setApprovalData({
                     ...approvalData,
@@ -528,7 +483,7 @@ export default function ManageRequests() {
                   })
                 }
               >
-                {initialPickupPoints.map((p) => (
+                {pickupPoints.map((p) => (
                   <option key={p.id} value={p.pickupPoint}>
                     {p.pickupPoint} ({p.route})
                   </option>

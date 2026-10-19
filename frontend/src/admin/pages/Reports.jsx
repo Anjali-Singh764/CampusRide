@@ -1,96 +1,51 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import StatCard from '../components/StatCard';
 import DataTable from '../components/DataTable';
 import Icon from '../../common/components/Icon';
-import { initialBuses, initialRoutes } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { api } from '../services/adminApi';
+import { getApiError } from '../../common/services/api';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function Reports() {
   const { showToast } = useAdminToast();
+  const { data: { buses, routes }, loading, error, refresh } = useAdminData('buses,routes');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const [report, setReport] = useState(null);
+  const [reportError, setReportError] = useState('');
+  const [reportLoading, setReportLoading] = useState(true);
+  const [params, setParams] = useState(() => ({ type: 'monthly', month: Number(today.slice(5,7)), year: Number(today.slice(0,4)) }));
+  useEffect(() => {
+    const controller = new AbortController();
+    setReportLoading(true); setReportError('');
+    api.get('/admin/reports', { params, signal: controller.signal })
+      .then(response => { if (!controller.signal.aborted) setReport(response.data.data); })
+      .catch(e => { if (!controller.signal.aborted) setReportError(getApiError(e)); })
+      .finally(() => { if (!controller.signal.aborted) setReportLoading(false); });
+    return () => controller.abort();
+  }, [params]);
 
   // Filter state
   const [reportType, setReportType] = useState('Monthly');
-  const [selectedPeriod, setSelectedPeriod] = useState('2026-10');
+  const [selectedPeriod, setSelectedPeriod] = useState(today.slice(0,7));
   const [selectedBus, setSelectedBus] = useState('All');
   const [selectedRoute, setSelectedRoute] = useState('All');
 
-  // Generated Report state
-  const [reportGenerated, setReportGenerated] = useState(true);
-  const [activeReportMeta, setActiveReportMeta] = useState({
-    type: 'Monthly',
-    period: 'October 2026',
-    generatedAt: '11 Oct 2026, 03:30 PM',
-  });
-
-  const handleGenerateReport = (e) => {
+  const reportGenerated = Boolean(report) && !reportLoading && !reportError;
+  const activeReportMeta = { type: report?.type, period: report?.period.date || (report?.period.month ? report.period.year + '-' + String(report.period.month).padStart(2,'0') : report?.period.year), generatedAt: report?.generatedAt ? new Date(report.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '' };
+  const filteredRouteSummary = report?.routeSummary || [];
+  const handleGenerateReport = e => {
     e.preventDefault();
-    setReportGenerated(true);
-    setActiveReportMeta({
-      type: reportType,
-      period:
-        reportType === 'Daily'
-          ? selectedPeriod || 'Today'
-          : reportType === 'Monthly'
-          ? 'October 2026'
-          : 'Academic Year 2026-27',
-      generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    });
-    showToast('Report generated successfully.', 'success');
+    const period = reportType === 'Daily' ? { date: selectedPeriod } : reportType === 'Monthly' ? { month: Number(selectedPeriod.slice(5,7)), year: Number(selectedPeriod.slice(0,4)) } : { year: Number(selectedPeriod) };
+    setParams({ type: reportType.toLowerCase(), ...period, ...(selectedBus !== 'All' ? { busId: selectedBus } : {}), ...(selectedRoute !== 'All' ? { routeId: selectedRoute } : {}) });
   };
-
-  const routeSummaryData = [
-    {
-      id: 'REP-01',
-      route: 'North Campus Express',
-      bus: 'Bus 101',
-      totalPasses: 46,
-      capacity: 48,
-      utilization: '95.8%',
-      avgAttendance: '92.4%',
-    },
-    {
-      id: 'REP-02',
-      route: 'South Metro Link',
-      bus: 'Bus 102',
-      totalPasses: 43,
-      capacity: 45,
-      utilization: '95.5%',
-      avgAttendance: '88.6%',
-    },
-    {
-      id: 'REP-03',
-      route: 'West Suburbs Connector',
-      bus: 'Bus 103',
-      totalPasses: 49,
-      capacity: 52,
-      utilization: '94.2%',
-      avgAttendance: '91.0%',
-    },
-    {
-      id: 'REP-04',
-      route: 'East City Line',
-      bus: 'Bus 104',
-      totalPasses: 44,
-      capacity: 48,
-      utilization: '91.6%',
-      avgAttendance: '86.5%',
-    },
-    {
-      id: 'REP-05',
-      route: 'Central Ring Shuttle',
-      bus: 'Bus 106',
-      totalPasses: 38,
-      capacity: 50,
-      utilization: '76.0%',
-      avgAttendance: '79.2%',
-    },
-  ];
-
-  const filteredRouteSummary = routeSummaryData.filter((r) => {
-    const matchBus = selectedBus === 'All' || r.bus === selectedBus;
-    const matchRoute = selectedRoute === 'All' || r.route === selectedRoute;
-    return matchBus && matchRoute;
-  });
+  const exportSummary = () => {
+    if (!reportGenerated) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'transport-' + report.type + '-report.json'; link.click(); URL.revokeObjectURL(url);
+    showToast('Report downloaded.', 'success');
+  };
 
   const columns = [
     {
@@ -124,6 +79,7 @@ export default function Reports() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
   return (
     <div className="admin-page-container">
       {/* Header */}
@@ -136,11 +92,11 @@ export default function Reports() {
           <button
             type="button"
             className="admin-btn admin-btn-secondary"
-            title="Download report export placeholder"
-            onClick={() => showToast('Export download is a UI demonstration placeholder.', 'warning')}
+            title="Download the displayed report" disabled={!reportGenerated}
+            onClick={exportSummary}
           >
             <Icon name="download" size={16} />
-            Export Summary (UI Placeholder)
+            Export Summary
           </button>
         </div>
       </div>
@@ -161,7 +117,7 @@ export default function Reports() {
               <select
                 className="admin-form-select"
                 value={reportType}
-                onChange={(e) => setReportType(e.target.value)}
+                onChange={e => { setReportType(e.target.value); setSelectedPeriod(e.target.value === 'Daily' ? today : e.target.value === 'Monthly' ? today.slice(0,7) : today.slice(0,4)); }}
               >
                 <option value="Daily">Daily Report</option>
                 <option value="Monthly">Monthly Report</option>
@@ -175,7 +131,7 @@ export default function Reports() {
                   ? 'Select Date'
                   : reportType === 'Monthly'
                   ? 'Select Month'
-                  : 'Select Academic Year'}
+                  : 'Select Calendar Year'}
               </label>
               {reportType === 'Daily' ? (
                 <input
@@ -197,8 +153,7 @@ export default function Reports() {
                   value={selectedPeriod}
                   onChange={(e) => setSelectedPeriod(e.target.value)}
                 >
-                  <option value="2026-27">2026 - 2027</option>
-                  <option value="2025-26">2025 - 2026</option>
+                  {[0,1,2,3].map(offset => { const year = Number(today.slice(0,4)) - offset; return <option key={year} value={year}>{year}</option>; })}
                 </select>
               )}
             </div>
@@ -211,8 +166,8 @@ export default function Reports() {
                 onChange={(e) => setSelectedBus(e.target.value)}
               >
                 <option value="All">All Buses</option>
-                {initialBuses.map((b) => (
-                  <option key={b.id} value={b.busNumber}>
+                {buses.map((b) => (
+                  <option key={b.id} value={b.id}>
                     {b.busNumber}
                   </option>
                 ))}
@@ -227,8 +182,8 @@ export default function Reports() {
                 onChange={(e) => setSelectedRoute(e.target.value)}
               >
                 <option value="All">All Routes</option>
-                {initialRoutes.map((r) => (
-                  <option key={r.id} value={r.routeName}>
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
                     {r.routeName}
                   </option>
                 ))}
@@ -249,6 +204,8 @@ export default function Reports() {
         </form>
       </div>
 
+      {reportLoading && <p role="status">Loading report…</p>}
+      {reportError && <div role="alert"><p>{reportError}</p><button className="admin-btn admin-btn-secondary" onClick={() => setParams({ ...params })}>Retry</button></div>}
       {/* Generated Report Content */}
       {reportGenerated && (
         <>
@@ -274,30 +231,31 @@ export default function Reports() {
           <div className="admin-stat-grid">
             <StatCard
               title="Students Assigned"
-              value="220"
+              value={report.totals.studentsAssigned}
               subtitle="Active pass subscriptions"
               icon="graduation"
             />
             <StatCard
               title="Active Buses"
-              value="17 / 22"
+              value={`${report.totals.activeBuses} / ${report.totals.totalBuses}`}
               subtitle="Daily deployed fleet"
               icon="bus"
             />
             <StatCard
               title="Routes Operating"
-              value="14"
+              value={report.totals.routesOperating}
               subtitle="Scheduled university routes"
               icon="route"
             />
             <StatCard
               title="Attendance Turnout"
-              value="89.5%"
-              subtitle="Average monthly turnout"
+              value={report.totals.attendanceRate === null ? 'No records' : report.totals.attendanceRate + '%'}
+              subtitle="Recorded attendance in selected period"
               icon="clipboard-check"
             />
           </div>
 
+          <p>{report.note}</p>
           {/* Breakdown Table */}
           <div className="admin-card">
             <div className="admin-card-header">

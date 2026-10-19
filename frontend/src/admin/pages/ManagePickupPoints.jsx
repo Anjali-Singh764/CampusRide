@@ -4,12 +4,14 @@ import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../../common/components/Icon';
-import { initialPickupPoints, initialRoutes } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { saveRecord, deleteRecord } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManagePickupPoints() {
   const { showToast } = useAdminToast();
-  const [pickupPoints, setPickupPoints] = useState(initialPickupPoints);
+  const { data: { pickupPoints, routes }, loading, error, refresh, run, saving } = useAdminData('pickupPoints,routes');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -25,8 +27,9 @@ export default function ManagePickupPoints() {
   const [formData, setFormData] = useState({
     pickupPoint: '',
     address: '',
-    route: initialRoutes[0]?.routeName || '',
-    pickupTime: '07:30 AM',
+    route: routes[0]?.routeName || '',
+    pickupTime: '07:30',
+    sequence: 1,
     status: 'Active',
   });
   const [formErrors, setFormErrors] = useState({});
@@ -49,8 +52,9 @@ export default function ManagePickupPoints() {
     setFormData({
       pickupPoint: '',
       address: '',
-      route: initialRoutes[0]?.routeName || '',
-      pickupTime: '07:30 AM',
+      route: routes[0]?.routeName || '',
+      pickupTime: '07:30',
+    sequence: 1,
       status: 'Active',
     });
     setFormErrors({});
@@ -64,6 +68,7 @@ export default function ManagePickupPoints() {
       address: point.address,
       route: point.route,
       pickupTime: point.pickupTime,
+      sequence: point.sequence,
       status: point.status,
     });
     setFormErrors({});
@@ -82,35 +87,16 @@ export default function ManagePickupPoints() {
   const handleSavePoint = (e) => {
     e.preventDefault();
     const errors = validateForm();
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    if (editingPoint) {
-      setPickupPoints((prev) =>
-        prev.map((p) =>
-          p.id === editingPoint.id ? { ...p, ...formData } : p
-        )
-      );
-      showToast('Pickup point updated successfully.', 'success');
-    } else {
-      const newPoint = {
-        id: `PKP-00${pickupPoints.length + 1}`,
-        ...formData,
-      };
-      setPickupPoints((prev) => [newPoint, ...prev]);
-      showToast('Pickup point added successfully.', 'success');
-    }
-
-    setIsFormModalOpen(false);
+    if (Object.keys(errors).length) { setFormErrors(errors); return; }
+    void run(async () => {
+      await saveRecord('pickupPoints', editingPoint?.id, { name: formData.pickupPoint, location: formData.address, route: routes.find(r => r.routeName === formData.route)?.id, sequence: Number(formData.sequence), pickupTime: formData.pickupTime, status: formData.status.toLowerCase() });
+      setIsFormModalOpen(false);
+    }, 'Pickup point saved successfully.');
   };
 
   const handleDeleteConfirm = () => {
     if (!deletingPoint) return;
-    setPickupPoints((prev) => prev.filter((p) => p.id !== deletingPoint.id));
-    showToast('Pickup point deleted successfully.', 'success');
-    setDeletingPoint(null);
+    void run(async () => { await deleteRecord('pickupPoints', deletingPoint.id); setDeletingPoint(null); }, 'Point deleted successfully.');
   };
 
   const columns = [
@@ -165,8 +151,10 @@ export default function ManagePickupPoints() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -206,7 +194,7 @@ export default function ManagePickupPoints() {
             aria-label="Filter by route"
           >
             <option value="All">All Routes</option>
-            {initialRoutes.map((r) => (
+            {routes.map((r) => (
               <option key={r.id} value={r.routeName}>
                 {r.routeName}
               </option>
@@ -298,7 +286,7 @@ export default function ManagePickupPoints() {
                 value={formData.route}
                 onChange={(e) => setFormData({ ...formData, route: e.target.value })}
               >
-                {initialRoutes.map((r) => (
+                {routes.map((r) => (
                   <option key={r.id} value={r.routeName}>
                     {r.routeName}
                   </option>
@@ -337,6 +325,7 @@ export default function ManagePickupPoints() {
               <option value="Inactive">Inactive</option>
             </select>
           </div>
+          <div className="admin-form-group"><label className="admin-form-label">Stop sequence</label><input className="admin-form-input" type="number" min="1" required value={formData.sequence || 1} onChange={e => setFormData({ ...formData, sequence: e.target.value })} /></div>
         </form>
       </AdminModal>
 

@@ -4,7 +4,9 @@ import StatusBadge from '../components/StatusBadge';
 import AdminModal from '../components/AdminModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Icon from '../../common/components/Icon';
-import { initialStudents } from '../data/adminMockData';
+import useAdminData from '../services/useAdminData';
+import AdminLoadState from '../components/AdminLoadState';
+import { saveRecord, deleteRecord } from '../services/adminApi';
 import { useAdminToast } from '../context/AdminToastContext';
 
 const DEPARTMENTS = [
@@ -13,11 +15,13 @@ const DEPARTMENTS = [
   'Mechanical Eng.',
   'Civil Engineering',
   'Management Studies',
+  'BCA',
+  'BBA',
 ];
 
 export default function ManageStudents() {
   const { showToast } = useAdminToast();
-  const [students, setStudents] = useState(initialStudents);
+  const { data: { students }, loading, error, refresh, run, saving } = useAdminData('students');
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,40 +110,16 @@ export default function ManageStudents() {
   const handleSaveStudent = (e) => {
     e.preventDefault();
     const errors = validateForm();
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    if (editingStudent) {
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.id === editingStudent.id
-            ? { ...s, ...formData }
-            : s
-        )
-      );
-      showToast('Student updated successfully.', 'success');
-    } else {
-      const newStudent = {
-        id: `STU-00${students.length + 1}`,
-        ...formData,
-        assignedBus: 'Unassigned',
-        assignedRoute: 'Unassigned',
-        pickupPoint: 'Pending Selection',
-      };
-      setStudents((prev) => [newStudent, ...prev]);
-      showToast('Student added successfully.', 'success');
-    }
-
-    setIsFormModalOpen(false);
+    if (Object.keys(errors).length) { setFormErrors(errors); return; }
+    void run(async () => {
+      await saveRecord('students', editingStudent?.id, { name: formData.name, phone: formData.phone, department: formData.department, ...(!editingStudent ? { studentId: formData.enrollmentNo, collegeEmail: formData.email, password: formData.password } : {}) });
+      setIsFormModalOpen(false);
+    }, 'Student saved successfully.');
   };
 
   const handleDeleteConfirm = () => {
     if (!deletingStudent) return;
-    setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
-    showToast('Student deleted successfully.', 'success');
-    setDeletingStudent(null);
+    void run(async () => { await deleteRecord('students', deletingStudent.id); setDeletingStudent(null); }, 'Student deleted successfully.');
   };
 
   const columns = [
@@ -195,8 +175,10 @@ export default function ManageStudents() {
     },
   ];
 
+  if (loading || error) return <AdminLoadState loading={loading} error={error} refresh={refresh} />;
+
   return (
-    <div className="admin-page-container">
+    <div className="admin-page-container" aria-busy={saving}>
       {/* Header */}
       <div className="admin-page-header">
         <div className="admin-page-header-text">
@@ -320,9 +302,10 @@ export default function ManageStudents() {
                 type="text"
                 className={`admin-form-input ${formErrors.enrollmentNo ? 'is-invalid' : ''}`}
                 placeholder="e.g. 2024BCSE042"
+                disabled={Boolean(editingStudent)}
                 value={formData.enrollmentNo}
                 onChange={(e) => {
-                  setFormData({ ...formData, enrollmentNo: e.target.value });
+                  setFormData({ ...formData, enrollmentNo: e.target.value.toUpperCase(), email: e.target.value.trim().toLowerCase() + '@gsfcuniversity.ac.in' });
                   setFormErrors({ ...formErrors, enrollmentNo: '' });
                 }}
               />
@@ -360,6 +343,7 @@ export default function ManageStudents() {
                 type="email"
                 className={`admin-form-input ${formErrors.email ? 'is-invalid' : ''}`}
                 placeholder="e.g. student@campus.edu"
+                disabled={Boolean(editingStudent)}
                 value={formData.email}
                 onChange={(e) => {
                   setFormData({ ...formData, email: e.target.value });
@@ -395,7 +379,7 @@ export default function ManageStudents() {
             <label className="admin-form-label">Status</label>
             <select
               className="admin-form-select"
-              value={formData.status}
+              disabled value={formData.status}
               onChange={(e) => setFormData({ ...formData, status: e.target.value })}
             >
               <option value="Active">Active</option>
@@ -403,6 +387,7 @@ export default function ManageStudents() {
               <option value="Inactive">Inactive</option>
             </select>
           </div>
+          {!editingStudent && <div className="admin-form-group"><label className="admin-form-label">Initial password</label><input className="admin-form-input" type="password" required minLength={8} autoComplete="new-password" value={formData.password || ''} onChange={e => setFormData({ ...formData, password: e.target.value })} /></div>}
         </form>
       </AdminModal>
 

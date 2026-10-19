@@ -2,8 +2,13 @@ const express = require('express');
 const { protect, authorize } = require('../common/middleware/authMiddleware');
 const { wrap, id } = require('../common/utils/http');
 const controller = require('./controllers/adminController');
+const analytics = require('./controllers/analyticsController');
 const router = express.Router();
 router.use(protect, authorize('admin'));
+router.get('/dashboard', wrap(analytics.dashboard));
+router.get('/reports', wrap(analytics.reports));
+router.get('/profile', wrap(controller.getProfile));
+router.put('/profile', wrap(controller.updateProfile));
 router.param('id', (req, res, next, value) => { try { id(value); next(); } catch (error) { next(error); } });
 for (const [path, singular, plural] of [['buses', 'Bus', 'Buses'], ['routes', 'Route', 'Routes'], ['pickup-points', 'PickupPoint', 'PickupPoints']]) {
   router.get(`/${path}`, wrap(controller[`get${plural}`]));
@@ -13,8 +18,12 @@ for (const [path, singular, plural] of [['buses', 'Bus', 'Buses'], ['routes', 'R
   router.delete(`/${path}/:id`, wrap(controller[`delete${singular}`]));
 }
 router.get('/students', wrap(controller.getStudents));
+router.post('/students', wrap(controller.createStudent));
+router.delete('/students/:id', wrap(controller.deleteStudent));
 router.put('/students/:id', wrap(controller.updateStudent));
 router.get('/drivers', wrap(controller.getDrivers));
+router.post('/drivers', wrap(controller.createDriver));
+router.delete('/drivers/:id', wrap(controller.deleteDriver));
 router.put('/drivers/:id', wrap(controller.updateDriver));
 router.put('/buses/:id/driver', wrap(controller.assignDriverToBus));
 router.put('/routes/:id/driver', wrap(controller.assignDriverToRoute));
@@ -24,5 +33,6 @@ router.put('/transport-requests/:id/approve', wrap(controller.approveTransportRe
 router.put('/transport-requests/:id/reject', wrap(controller.rejectTransportRequest));
 router.post('/students/allocate', wrap(controller.allocateStudentToBus));
 router.get('/assignments', wrap(controller.getAssignments));
+router.put('/assignments/:id', wrap(controller.updateAssignment));
 router.get('/attendance', wrap(controller.getAttendance));
 module.exports = router;

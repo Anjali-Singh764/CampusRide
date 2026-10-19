@@ -1,7 +1,5 @@
-import React from "react";
-
-export default function TransportRequestStatus({ busPass, setPage }) {
-  if (!busPass) {
+export default function TransportRequestStatus({ transportReq, setPage }) {
+  if (!transportReq) {
     return (
       <>
         <p className="small-heading">STUDENT PORTAL</p>
@@ -34,35 +32,35 @@ export default function TransportRequestStatus({ busPass, setPage }) {
           <div>
             <h2>Request Details</h2>
             <p className="muted">
-              Application ID: {busPass.applicationId}
+              Application ID: {transportReq._id}
             </p>
           </div>
 
           <span
             className={
-              busPass.status === "Approved"
+              transportReq.status === "approved"
                 ? "attendance-status present"
                 : "attendance-status pending"
             }
           >
-            {busPass.status}
+            {transportReq.status}
           </span>
         </div>
 
-        <p><strong>Pickup Point:</strong> {busPass.pickupStop}</p>
-        <p><strong>Term Duration:</strong> {busPass.termDuration}</p>
+        <p><strong>Pickup Point:</strong> {transportReq.pickupPoint?.name || "—"}</p>
+        <p><strong>Route:</strong> {transportReq.requestedRoute?.routeName || "—"}</p>
+        {transportReq.status === "rejected" && <p className="error">{transportReq.rejectionReason}</p>}
 
-        {busPass.status === "Pending" && (
+        {transportReq.status === "pending" && (
           <div className="status-message pending-message">
             Your request has been submitted successfully and is waiting for
             admin approval.
           </div>
         )}
 
-        {busPass.status === "Approved" && (
+        {transportReq.status === "approved" && (
           <div className="status-message approved-message">
-            Your request is approved. Your assigned bus and route are now
-            available.
+            Your request is approved. Your transport assignment will appear under My Bus Pass when allocation is complete.
           </div>
         )}
       </div>
