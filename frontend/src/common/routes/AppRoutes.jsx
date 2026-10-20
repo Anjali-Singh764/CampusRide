@@ -31,7 +31,6 @@ import DriverStudents from '../../pages/Students';
 import DriverAttendance from '../../pages/Attendance';
 import DriverRoute from '../../pages/RoutePage';
 import DriverProfile from '../../pages/Profile';
-import DriverReportProblem from '../../pages/ReportProblem';
 
 function DashboardRedirect() {
   const { user } = useAuth();
@@ -64,7 +63,6 @@ function RouteEffects() {
       '/driver/attendance': 'Driver Attendance',
       '/driver/route': 'Assigned Route',
       '/driver/profile': 'Driver Profile',
-      '/driver/report-problem': 'Report Bus Problem',
     };
     document.title = `${titles[pathname] || (pathname.endsWith('/dashboard') ? 'Dashboard' : 'Page Not Found')} | Campus Bus`;
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -95,7 +93,6 @@ export default function AppRoutes() {
           <Route path="/driver/attendance" element={<DriverAttendance />} />
           <Route path="/driver/route" element={<DriverRoute />} />
           <Route path="/driver/profile" element={<DriverProfile />} />
-          <Route path="/driver/report-problem" element={<DriverReportProblem />} />
         </Route>
 
         <Route element={<RoleRoute role="student" />}><Route path="/student/dashboard" element={<StudentApp />} /></Route>

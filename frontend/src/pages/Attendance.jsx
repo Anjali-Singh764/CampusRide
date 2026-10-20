@@ -1,9 +1,11 @@
+import PassengerStatus from "../components/ui/PassengerStatus";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/layout/AppLayout";
 import Spinner from "../components/ui/Spinner";
 import { getTodayAttendance } from "../api/driverApi";
 
 export default function Attendance() {
+  const [filter, setFilter] = useState("All");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -29,12 +31,13 @@ export default function Attendance() {
   if (loading) return <Spinner />;
 
   const summary = data?.summary || {};
-  const students = data?.students || [];
+  const allStudents = data?.students || [];
+  const students = allStudents.filter(s => filter === "All" || s.status === filter);
 
   const stats = [
     { label: "Assigned", value: summary.totalAssigned ?? 0, color: "text-[#1B3A6B]" },
     { label: "Boarded", value: summary.boarded ?? 0, color: "text-green-700" },
-    { label: "Remaining", value: summary.remaining ?? 0, color: "text-amber-700" },
+    { label: "Pending", value: summary.remaining ?? 0, color: "text-amber-700" },
     { label: "Percentage", value: `${summary.attendancePercentage ?? 0}%`, color: "text-[#1B3A6B]" },
   ];
 
@@ -58,6 +61,11 @@ export default function Attendance() {
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2 mb-4" aria-label="Filter attendance">
+        {["All", "Pending", "Boarded", "Absent"].map(status => <button key={status} type="button" aria-pressed={filter === status} onClick={() => setFilter(status)} className={"rounded-full border px-4 py-2 text-sm font-semibold transition " + (filter === status ? "bg-[#1B3A6B] border-[#1B3A6B] text-white" : "bg-white border-[#A8C5E0] text-[#1B3A6B]")}>
+          {status} <span className="ml-1 opacity-75">{status === "All" ? allStudents.length : allStudents.filter(s => s.status === status).length}</span>
+        </button>)}
+      </div>
       <div className="card overflow-hidden animate-fade-up stagger-3">
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[520px]">
@@ -92,13 +100,7 @@ export default function Attendance() {
                       {s.time ? new Date(s.time).toLocaleTimeString() : "—"}
                     </td>
                     <td className="px-4 py-3.5">
-                      <span
-                        className={`badge ${
-                          s.status === "Boarded" ? "badge-success" : "badge-warning"
-                        }`}
-                      >
-                        {s.status}
-                      </span>
+                      <PassengerStatus status={s.status} />
                     </td>
                   </tr>
                 ))

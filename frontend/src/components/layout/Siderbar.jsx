@@ -7,7 +7,6 @@ const links = [
   { to: "/students", label: "Students" },
   { to: "/verify-student", label: "Verify Student" },
   { to: "/attendance", label: "Today's Attendance" },
-  { to: "/report-problem", label: "Report Problem" },
   { to: "/profile", label: "Profile" },
 ];
 

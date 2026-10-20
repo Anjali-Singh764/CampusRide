@@ -82,15 +82,28 @@ export const getAssignedRoute = () =>
       : null,
   }));
 
+// Combine assigned passengers with actual attendance for today.
 export const getStudents = () =>
-  mapResponse(api.get("/driver/students"), (assignments) => ({
-    students: assignments.map(({ student, busPassId, _id }) => ({
-      ...student,
-      assignmentId: _id,
-      busPassId,
-      status: "Pending",
-    })),
-  }));
+  Promise.all([api.get("/driver/students"), api.get("/driver/attendance/today")])
+    .then(([assignments, attendance]) => {
+      const byStudent = new Map(attendance.data.data.map(record => [
+        String(record.student?._id || record.student), record,
+      ]));
+      return {
+        ...assignments,
+        data: {
+          ...assignments.data,
+          students: assignments.data.data.map(({ student, busPassId, _id }) => {
+            const record = byStudent.get(String(student._id));
+            return {
+              ...student, assignmentId: _id, busPassId,
+              status: record?.status === "present" ? "Boarded" : record?.status === "absent" ? "Absent" : "Pending",
+              time: record?.boardingTime || null,
+            };
+          }),
+        },
+      };
+    });
 
 export const verifyPass = (busPassId) =>
   mapResponse(api.post("/driver/verify-bus-pass", { busPassId }), (assignment) => ({
@@ -103,41 +116,23 @@ export const verifyPass = (busPassId) =>
 
 export const recordAttendance = (busPassId) =>
   mapResponse(api.post("/driver/attendance", { busPassId }), (attendance) => ({
-    attendance,
+    attendance: { ...attendance, time: attendance.boardingTime },
   }));
 
-export const getTodayAttendance = () =>
-  Promise.all([
-    api.get("/driver/attendance/today"),
-    api.get("/driver/dashboard"),
-  ]).then(([attendanceResponse, dashboardResponse]) => {
-    const attendance = attendanceResponse.data.data;
-    const assigned = dashboardResponse.data.data.assignedStudents;
-    const boarded = attendance.filter((record) => record.status === "present");
-    return {
-      ...attendanceResponse,
-      data: {
-        ...attendanceResponse.data,
-        summary: {
-          totalAssigned: assigned,
-          boarded: boarded.length,
-          remaining: Math.max(assigned - boarded.length, 0),
-          attendancePercentage: assigned
-            ? Math.round((boarded.length / assigned) * 100)
-            : 0,
-        },
-        students: attendance.map((record) => ({
-          studentId: record.student?._id || record.student,
-          name: record.student?.name || "Unknown student",
-          busPassId: record.busPassId,
-          time: record.boardingTime,
-          status: record.status === "present" ? "Boarded" : "Pending",
-        })),
+export const getTodayAttendance = () => getStudents().then(response => {
+  const students = response.data.students;
+  const boarded = students.filter(s => s.status === "Boarded").length;
+  return {
+    ...response,
+    data: {
+      ...response.data,
+      summary: {
+        totalAssigned: students.length,
+        boarded,
+        remaining: students.filter(s => s.status === "Pending").length,
+        absent: students.filter(s => s.status === "Absent").length,
+        attendancePercentage: students.length ? Math.round(boarded / students.length * 100) : 0,
       },
-    };
-  });
-
-export const reportProblem = (data) =>
-  api.post("/driver/report-problem", data);
-
-export const getMyProblems = () => api.get("/driver/problems");
+    },
+  };
+});

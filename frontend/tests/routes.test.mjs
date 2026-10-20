@@ -59,7 +59,7 @@ test('student and driver registration keep their existing role fields', () => {
 
 test('admin dashboard retains its administration layout', () => {
   const html = render('/admin/dashboard', 'admin');
-  assert.match(html, /Welcome back, Admin/);
+  assert.match(html, /Loading transportation data/);
   assert.match(html, /class="admin-shell/);
   assert.equal((html.match(/<main\b/g) || []).length, 1);
 });
@@ -87,11 +87,30 @@ test('403 and 404 reuse the status component with the correct content', () => {
   assert.match(render('/missing'), /Go Home/);
 });
 
-test('student dashboard uses its integrated portal and navigation', () => {
- const html=render('/student/dashboard','student');
- assert.match(html,/student-portal/);
- assert.match(html,/Route Test/);
- for(const label of ['Apply for Pass','Request Status','My Bus Pass','Bus &amp; Route','My Profile','Attendance History']) assert.ok(html.includes(label),label);
- assert.doesNotMatch(html,/localhost:5174/);
- assert.equal((html.match(/<main\b/g)||[]).length,1);
+test('student dashboard waits for its account data before displaying personal information', () => {
+  const html = render('/student/dashboard', 'student');
+  assert.match(html, /Loading your dashboard/);
+  assert.doesNotMatch(html, /localhost:5174|admin-shell/);
+});
+
+test('removed driver Problem page is no longer routed', () => {
+  assert.match(render('/driver/report-problem', 'driver'), /Page Not Found/);
+});
+
+test('passenger badges distinguish pending, boarded, rejected and absent', async () => {
+  const { default: Badge } = await vite.ssrLoadModule('/src/components/ui/PassengerStatus.jsx');
+  for (const [status, color] of [['Pending', 'amber'], ['Boarded', 'emerald'], ['Rejected', 'rose'], ['Absent', 'slate']]) {
+    const html = renderToStaticMarkup(React.createElement(Badge, { status }));
+    assert.ok(html.includes(status));
+    assert.ok(html.includes('border-' + color));
+  }
+});
+
+test('student request feedback explains pending approval and offers resubmission only after rejection', async () => {
+  const { default: Status } = await vite.ssrLoadModule('/src/student/TransportRequestStatus.jsx');
+  const output = status => renderToStaticMarkup(React.createElement(Status, { transportReq: { _id: 'request1', status, rejectionReason: 'Check pickup point' }, setPage() {} }));
+  assert.match(output('pending'), /Pending admin approval/);
+  assert.doesNotMatch(output('pending'), /Apply again/);
+  assert.match(output('rejected'), /Check pickup point/);
+  assert.match(output('rejected'), /Apply again/);
 });

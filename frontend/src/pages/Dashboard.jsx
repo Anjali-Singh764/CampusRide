@@ -43,7 +43,7 @@ export default function Dashboard() {
       bg: "bg-green-50",
     },
     {
-      label: "Left",
+      label: "Not boarded",
       value: s.remaining ?? 0,
       color: "text-amber-700",
       bg: "bg-amber-50",
@@ -66,11 +66,6 @@ export default function Dashboard() {
       to: "/driver/route",
       title: "Route & stops",
       desc: "Pickup points for this trip",
-    },
-    {
-      to: "/driver/report-problem",
-      title: "Report problem",
-      desc: "Engine, tyre, other issues",
     },
     {
       to: "/driver/profile",

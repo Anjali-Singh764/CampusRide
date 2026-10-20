@@ -1,3 +1,4 @@
+import PassengerStatus from "../components/ui/PassengerStatus";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/layout/AppLayout";
 import Spinner from "../components/ui/Spinner";
@@ -46,6 +47,7 @@ export default function Students() {
         </div>
       )}
 
+      <p className="mb-4 text-sm text-[#3D5A80]">Today’s boarding status. Pending means no attendance has been recorded yet.</p>
       {/* Search + filters */}
       <div className="flex flex-wrap gap-2.5 mb-3 items-center">
         <div className="relative flex-1 min-w-[180px]">
@@ -71,18 +73,19 @@ export default function Students() {
           />
         </div>
 
-        {["all", "Boarded", "Pending"].map((f) => (
+        {["all", "Pending", "Boarded", "Absent"].map((f) => (
           <button
             key={f}
             type="button"
             onClick={() => setFilter(f)}
+            aria-pressed={filter === f}
             className={`px-4 py-2 rounded-full text-xs font-semibold border transition ${
               filter === f
                 ? "bg-[#1B3A6B] text-white border-[#1B3A6B]"
                 : "bg-white text-[#1B3A6B] border-[#A8C5E0] hover:border-[#1B3A6B]"
             }`}
           >
-            {f === "all" ? "All" : f}
+            {f === "all" ? "All" : f} <span className="ml-1.5 opacity-75">{f === "all" ? students.length : students.filter(s => s.status === f).length}</span>
           </button>
         ))}
       </div>
@@ -136,15 +139,7 @@ export default function Students() {
                       {s.busPassId}
                     </td>
                     <td className="px-4 py-3.5">
-                      <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${
-                          s.status === "Boarded"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {s.status}
-                      </span>
+                      <PassengerStatus status={s.status} />
                     </td>
                   </tr>
                 ))

@@ -40,21 +40,22 @@ export default function TransportRequestStatus({ transportReq, setPage }) {
             className={
               transportReq.status === "approved"
                 ? "attendance-status present"
-                : "attendance-status pending"
+                : transportReq.status === "rejected" ? "attendance-status absent" : "attendance-status pending"
             }
           >
-            {transportReq.status}
+            {transportReq.status.charAt(0).toUpperCase() + transportReq.status.slice(1)}
           </span>
         </div>
 
         <p><strong>Pickup Point:</strong> {transportReq.pickupPoint?.name || "—"}</p>
         <p><strong>Route:</strong> {transportReq.requestedRoute?.routeName || "—"}</p>
-        {transportReq.status === "rejected" && <p className="error">{transportReq.rejectionReason}</p>}
+        {transportReq.status === "rejected" && <div className="status-message" style={{ background: "#fff1f2", color: "#9f1239", border: "1px solid #fecdd3" }}><strong>Request rejected</strong><p>{transportReq.rejectionReason || "Contact the transport office for details."}</p><button className="primary-small" onClick={() => setPage("apply")}>Apply again</button></div>}
 
         {transportReq.status === "pending" && (
           <div className="status-message pending-message">
-            Your request has been submitted successfully and is waiting for
-            admin approval.
+            <strong>Pending admin approval</strong>
+            <p>Your request is in review. Your bus pass will become available after approval and bus allocation.</p>
+            <p>No further application is needed while this request is pending.</p>
           </div>
         )}
 
