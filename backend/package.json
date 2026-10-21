@@ -13,7 +13,8 @@
     "test:seed": "node tests/seed-integration.cjs",
     "migrate:legacy-drivers": "node scripts/migrate-legacy-drivers.js",
     "test:routes": "node tests/route-assignment-integration.cjs",
-    "seed:attendance": "node database/seed/extendAttendance.js"
+    "seed:attendance": "node database/seed/extendAttendance.js",
+    "seed:driver": "node scripts/seed-driver.js"
   },
   "keywords": [],
   "author": "",
