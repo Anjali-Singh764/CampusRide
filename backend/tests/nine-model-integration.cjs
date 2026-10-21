@@ -112,7 +112,9 @@ async function main() {
   check('invalid phone rejected', (await asStudent('/profile', { phone: 'wrong' }, 'PUT')).status, 400);
   check('driver profile', (await asDriver('/profile')).data.licenseNumber, 'DL1');
   check('unassigned driver dashboard', (await asDriver('/dashboard')).data.assignedStudents, 0);
-  check('empty student assignment', (await asStudent('/buspasses/my')).status, 404);
+  check('legacy empty student assignment status', (await asStudent('/buspasses/my')).status, 200);
+  check('legacy empty student assignment value', (await asStudent('/buspasses/my')).data, null);
+  check('current empty student assignment status', (await asStudent('/bus-pass')).status, 404);
   check('admin student listing', (await asAdmin('/students')).data.length, 1);
   check('admin driver listing', (await asAdmin('/drivers')).data.length, 1);
   check('invalid ObjectId', (await asAdmin('/buses/invalid')).status, 400);
@@ -140,7 +142,7 @@ async function main() {
   check('unapproved allocation rejected', (await asAdmin('/students/allocate', allocateBody)).status, 409);
   check('pending request listing', (await asAdmin('/transport-requests/pending')).data.length, 1);
   check('request approval', (await asAdmin(`/transport-requests/${request1.data._id}/approve`, {}, 'PUT')).status, 200);
-  check('review references direct admin', String((await asStudent('/passes/my')).data.reviewedBy), accounts.admin._id);
+  check('review references direct admin', String((await asStudent('/passes/my')).data[0].reviewedBy), accounts.admin._id);
   check('double review rejected', (await asAdmin(`/transport-requests/${request1.data._id}/reject`, { rejectionReason: 'Already reviewed' }, 'PUT')).status, 409);
   const assignment = await asAdmin('/students/allocate', allocateBody);
   check('assignment creation', assignment.status, 201);
