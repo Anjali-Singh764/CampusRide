@@ -1,9 +1,11 @@
+const mongoose = require('mongoose');
+const Driver = require('../../database/models/Driver');
 const Bus = require('../../database/models/Bus');
 const Route = require('../../database/models/Route');
 const PickupPoint = require('../../database/models/PickupPoint');
 const BusAssignment = require('../../database/models/BusAssignment');
 const Attendance = require('../../database/models/Attendance');
-const { withBusPass } = require('../../common/services/attendanceAnalytics');
+const { withBusPass, attendanceTrend } = require('../../common/services/attendanceAnalytics');
 const { ok, fail, text, day, sameId, found } = require('../../common/utils/http');
 async function assignedBus(driver) {
   const bus = found(await Bus.findById(driver.assignedBus), 'Assigned bus');
@@ -15,9 +17,9 @@ async function assignedRoute(driver) {
   if (!sameId(route.assignedDriver, driver) || !sameId(route.assignedBus, driver.assignedBus)) fail(403, 'Route is not assigned to this driver and bus.');
   return route;
 }
-async function verify(driver, value) {
+async function verify(driver, value, session) {
   const busPassId = text(value, 'Bus Pass ID', { max: 100 });
-  const assignment = await BusAssignment.findOne({ busPassId, status: 'active', bus: driver.assignedBus, route: driver.assignedRoute }).populate('student bus route pickupPoint');
+  const assignment = await BusAssignment.findOne({ busPassId, status: 'active', bus: driver.assignedBus, route: driver.assignedRoute }).populate('student bus route pickupPoint').session(session || null);
   if (!assignment) fail(404, 'No active bus pass was found for your assigned bus and route.');
   if (!assignment.student || assignment.student.transportStatus !== 'approved' || assignment.bus?.status !== 'active' || assignment.route?.status !== 'active') fail(409, 'This transport assignment is not available.');
   if (!sameId(assignment.bus.assignedDriver, driver) || !sameId(assignment.route.assignedDriver, driver)) fail(403, 'This transport assignment is not available to you.');
@@ -29,8 +31,11 @@ exports.getDriverDashboard = async (req, res) => {
   const bus = driver.assignedBus ? await assignedBus(driver) : null;
   const route = driver.assignedRoute ? await assignedRoute(driver) : null;
   const students = bus && route ? await BusAssignment.countDocuments({ bus: bus._id, route: route._id, status: 'active' }) : 0;
-  const todayAttendance = await Attendance.countDocuments({ driver: driver._id, date: day(), status: 'present' });
-  return ok(res, { driver, bus, route, assignedStudents: students, todayAttendance });
+  const scope = bus && route ? { bus: bus._id, route: route._id } : { bus: null };
+  const [todayRecords, trend] = await Promise.all([Attendance.find({ ...scope, date: day() }).lean(), attendanceTrend(null, 7, scope)]);
+  const todayAttendance = todayRecords.filter(r => r.status === 'present').length;
+  const absent = todayRecords.filter(r => r.status === 'absent').length;
+  return ok(res, { driver, bus, route, assignedStudents: students, todayAttendance, absent, pending: Math.max(0, students - todayAttendance - absent), attendanceTrend: trend, date: day().toISOString().slice(0, 10) });
 };
 exports.getAssignedBus = async (req, res) => ok(res, req.account.assignedBus ? await assignedBus(req.account) : null);
 exports.getAssignedRoute = async (req, res) => ok(res, req.account.assignedRoute ? await assignedRoute(req.account) : null);
@@ -46,16 +51,21 @@ exports.getAssignedStudents = async (req, res) => {
 };
 exports.verifyBusPassId = async (req, res) => ok(res, await verify(req.account, req.body.busPassId), 'Bus pass verified');
 exports.markAttendance = async (req, res) => {
-  const assignment = await verify(req.account, req.body.busPassId);
-  const date = day();
-  if (req.body.date && day(req.body.date).getTime() !== date.getTime()) fail(400, 'Attendance can only be marked for today.');
-  const status = req.body.status || 'present';
-  if (!['present', 'absent'].includes(status)) fail(400, 'Choose present or absent.');
-  if (await Attendance.exists({ student: assignment.student._id, date })) fail(409, 'Attendance has already been recorded for this student today.');
-  const attendance = await Attendance.create({ student: assignment.student._id, driver: req.user.id, bus: assignment.bus._id, route: assignment.route._id, pickupPoint: assignment.pickupPoint._id, assignment: assignment._id, date, status, boardingTime: status === 'present' ? new Date() : null });
-  return ok(res, { ...attendance.toJSON(), busPassId: assignment.busPassId }, 'Attendance recorded', 201);
+  const result = await mongoose.connection.transaction(async session => {
+    // Serialize boarding with reassignment; read the current driver inside the transaction.
+    const driver = found(await Driver.findByIdAndUpdate(req.user.id, { $inc: { __v: 1 } }, { session, returnDocument: 'after' }), 'Driver');
+    const assignment = await verify(driver, req.body.busPassId, session);
+    const date = day();
+    if (req.body.date && day(req.body.date).getTime() !== date.getTime()) fail(400, 'Attendance can only be marked for today.');
+    const status = req.body.status || 'present';
+    if (!['present', 'absent'].includes(status)) fail(400, 'Choose present or absent.');
+    if (await Attendance.exists({ student: assignment.student._id, date }).session(session)) fail(409, 'Attendance has already been recorded for this student today.');
+    const [attendance] = await Attendance.create([{ student: assignment.student._id, driver: driver._id, bus: assignment.bus._id, route: assignment.route._id, pickupPoint: assignment.pickupPoint._id, assignment: assignment._id, date, status, boardingTime: status === 'present' ? new Date() : null }], { session });
+    return { ...attendance.toJSON(), busPassId: assignment.busPassId };
+  });
+  return ok(res, result, 'Attendance recorded', 201);
 };
-exports.getTodayAttendance = async (req, res) => ok(res, (await Attendance.find({ driver: req.user.id, date: day() }).populate('student bus route').populate('assignment', 'busPassId').sort({ markedAt: -1 })).map(withBusPass));
+exports.getTodayAttendance = async (req, res) => ok(res, (await Attendance.find({ bus: req.account.assignedBus || null, route: req.account.assignedRoute || null, date: day() }).populate('student bus route').populate('assignment', 'busPassId').sort({ markedAt: -1 })).map(withBusPass));
 exports.reportProblem = async (req, res) => {
   const driver = req.account;
   if (!driver.assignedBus) fail(409, 'You need an assigned bus to report a problem.');

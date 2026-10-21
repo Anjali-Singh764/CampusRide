@@ -11,12 +11,14 @@ const { dateFilter, attendanceTrend } = require('../../common/services/attendanc
 const { ok, fail, id, day } = require('../../common/utils/http');
 
 exports.dashboard = async (req, res) => {
-  const [totalStudents, totalDrivers, buses, activeRoutes, pickupPoints, recentRequests, trend] = await Promise.all([
+  const [totalStudents, totalDrivers, buses, activeRoutes, pickupPoints, recentRequests, trend, requestCounts, todayCounts] = await Promise.all([
     Student.countDocuments(), Driver.countDocuments(), Bus.find().select('capacity status').lean(),
     Route.countDocuments({ status: 'active' }), PickupPoint.countDocuments({ status: 'active' }),
     TransportRequest.find().sort({ requestDate: -1 }).limit(5).populate('student pickupPoint requestedRoute').lean(), attendanceTrend(),
+    TransportRequest.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Attendance.aggregate([{ $match: { date: day() } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
-  return ok(res, { totalStudents, totalDrivers, totalBuses: buses.length, activeRoutes,
+  return ok(res, { date: day().toISOString().slice(0, 10), requestCounts, todayCounts, totalStudents, totalDrivers, totalBuses: buses.length, activeRoutes,
     busAvailability: { total: buses.length, ...Object.fromEntries(['active', 'maintenance', 'inactive'].map(s => [s, buses.filter(b => b.status === s).length])) },
     routeOverview: { activeRoutes, pickupPoints, totalCapacity: buses.reduce((sum, b) => sum + b.capacity, 0) }, recentRequests, attendanceTrend: trend });
 };

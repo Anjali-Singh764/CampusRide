@@ -1,9 +1,11 @@
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/layout/AppLayout";
 import Spinner from "../components/ui/Spinner";
 import { getAssignedRoute } from "../api/driverApi";
 
 export default function RoutePage() {
+  const liveTick = useLiveRefresh();
   const [route, setRoute] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -11,6 +13,7 @@ export default function RoutePage() {
   useEffect(() => {
     async function load() {
       try {
+        setError("");
         const res = await getAssignedRoute();
         if (res.data.success) {
           setRoute(res.data.route);
@@ -24,7 +27,7 @@ export default function RoutePage() {
       }
     }
     load();
-  }, []);
+  }, [liveTick]);
 
   if (loading) return <Spinner />;
 

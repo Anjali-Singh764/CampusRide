@@ -21,6 +21,9 @@ router.get('/students', wrap(controller.getStudents));
 router.post('/students', wrap(controller.createStudent));
 router.delete('/students/:id', wrap(controller.deleteStudent));
 router.put('/students/:id', wrap(controller.updateStudent));
+const driverAllocation = require('./controllers/driverAllocationController');
+router.put('/drivers/:id/route', wrap(driverAllocation.changeRoute));
+router.get('/drivers/:id/students', wrap(driverAllocation.students));
 router.get('/drivers', wrap(controller.getDrivers));
 router.post('/drivers', wrap(controller.createDriver));
 router.delete('/drivers/:id', wrap(controller.deleteDriver));
@@ -34,5 +37,6 @@ router.put('/transport-requests/:id/reject', wrap(controller.rejectTransportRequ
 router.post('/students/allocate', wrap(controller.allocateStudentToBus));
 router.get('/assignments', wrap(controller.getAssignments));
 router.put('/assignments/:id', wrap(controller.updateAssignment));
+router.get('/attendance/records', wrap(require('./controllers/attendanceRecordsController').records));
 router.get('/attendance', wrap(controller.getAttendance));
 module.exports = router;

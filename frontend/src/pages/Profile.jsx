@@ -1,9 +1,11 @@
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/layout/AppLayout";
 import Spinner from "../components/ui/Spinner";
 import { getProfile } from "../api/driverApi";
 
 export default function Profile() {
+  const liveTick = useLiveRefresh();
   const [driver, setDriver] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -11,6 +13,7 @@ export default function Profile() {
   useEffect(() => {
     async function load() {
       try {
+        setError("");
         const res = await getProfile();
         if (res.data.success) {
           setDriver(res.data.driver);
@@ -24,7 +27,7 @@ export default function Profile() {
       }
     }
     load();
-  }, []);
+  }, [liveTick]);
 
   if (loading) return <Spinner />;
 

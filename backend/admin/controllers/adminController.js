@@ -99,7 +99,7 @@ exports.deletePickupPoint = async (req, res) => {
 };
 
 async function listRequests(filter) {
-  const requests = await TransportRequest.find(filter).populate('student pickupPoint requestedRoute reviewedBy').sort({ createdAt: -1 }).lean();
+  const requests = await TransportRequest.find(filter).populate('student', 'name studentId collegeEmail phone department').populate('pickupPoint', 'name route pickupTime').populate('requestedRoute', 'routeName routeCode assignedBus').populate('reviewedBy', 'name email').sort({ createdAt: -1 }).lean();
   const assignments = await BusAssignment.find({ student: { $in: requests.map(r => r.student?._id).filter(Boolean) }, status: 'active' }).select('student busPassId').lean();
   const byStudent = new Map(assignments.map(a => [String(a.student), a]));
   return requests.map(r => ({ ...r, assignment: byStudent.get(String(r.student?._id)) || null }));
@@ -127,7 +127,7 @@ async function review(req, res, status) {
 exports.approveTransportRequest = (req, res) => review(req, res, 'approved');
 exports.rejectTransportRequest = (req, res) => review(req, res, 'rejected');
 exports.allocateStudentToBus = async (req, res) => ok(res, await allocate(req.body, req.user.id), 'Student assigned to transport', 201);
-exports.getAssignments = async (req, res) => ok(res, await BusAssignment.find().populate('student bus route pickupPoint assignedBy').sort({ assignedAt: -1 }));
+exports.getAssignments = async (req, res) => ok(res, await BusAssignment.find().populate('student', 'name studentId collegeEmail phone department').populate('bus', 'busNumber registrationNumber capacity status').populate('route', 'routeName routeCode timings').populate('pickupPoint', 'name pickupTime').populate('assignedBy', 'name email').sort({ assignedAt: -1 }).lean());
 exports.assignDriverToBus = async (req, res) => ok(res, await assignDriver(req.params.id, req.body.driverId, req.body.routeId), 'Driver assigned');
 exports.assignDriverToRoute = async (req, res) => {
   const driver = found(await Driver.findById(id(req.body.driverId, 'driver ID')), 'Driver');
@@ -148,7 +148,7 @@ exports.getStudents = async (req, res) => {
   let query = Student.find(filter).sort({ studentId: 1 });
   if (paginated) query = query.skip((page - 1) * limit).limit(limit);
   const students = await query.lean();
-  const assignments = await BusAssignment.find({ student: { $in: students.map(s => s._id) }, status: 'active' }).populate('bus route pickupPoint').lean();
+  const assignments = await BusAssignment.find({ student: { $in: students.map(s => s._id) }, status: 'active' }).populate('bus', 'busNumber registrationNumber capacity status').populate('route', 'routeName routeCode timings').populate('pickupPoint', 'name pickupTime').lean();
   const byStudent = new Map(assignments.map(a => [String(a.student), a]));
   const data = students.map(s => ({ ...s, assignment: byStudent.get(String(s._id)) || null }));
   return res.json({ success: true, data, ...(paginated ? { pagination: { page, limit, total: await Student.countDocuments(filter) } } : {}) });

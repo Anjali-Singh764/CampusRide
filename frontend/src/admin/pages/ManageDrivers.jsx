@@ -1,3 +1,4 @@
+import DriverTransportActions from '../components/DriverTransportActions';
 import { useState, useMemo } from 'react';
 import DataTable from '../components/DataTable';
 import StatusBadge from '../components/StatusBadge';
@@ -7,11 +8,10 @@ import Icon from '../../common/components/Icon';
 import useAdminData from '../services/useAdminData';
 import AdminLoadState from '../components/AdminLoadState';
 import { saveRecord, deleteRecord } from '../services/adminApi';
-import { useAdminToast } from '../context/AdminToastContext';
+
 
 export default function ManageDrivers() {
-  const { showToast } = useAdminToast();
-  const { data: { drivers }, loading, error, refresh, run, saving } = useAdminData('drivers');
+  const { data: { drivers, routes }, loading, error, refresh, run, saving } = useAdminData('drivers,routes');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -116,6 +116,7 @@ export default function ManageDrivers() {
     { title: 'Phone', key: 'phone' },
     { title: 'License Number', key: 'licenseNumber' },
     { title: 'Assigned Bus', key: 'assignedBus' },
+    { title: 'Assigned Route', key: 'assignedRoute', render: route => route?.routeName || 'Unassigned' },
     {
       title: 'Status',
       key: 'status',
@@ -126,7 +127,8 @@ export default function ManageDrivers() {
       key: 'actions',
       align: 'right',
       render: (_, driver) => (
-        <div className="admin-table-actions">
+        <div className="admin-table-actions" style={{ flexWrap: 'wrap', gap: 6 }}>
+          <DriverTransportActions driver={driver} routes={routes} onSaved={refresh} />
           <button
             type="button"
             className="admin-action-btn"

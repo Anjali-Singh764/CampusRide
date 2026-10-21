@@ -1,302 +1,84 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import useLiveRefresh from '../../common/hooks/useLiveRefresh';
 import StatCard from '../components/StatCard';
 import DataTable from '../components/DataTable';
 import StatusBadge from '../components/StatusBadge';
 import Icon from '../../common/components/Icon';
-import { getApiError } from '../../common/services/api';
-import { getAdminAttendance, summarizeAttendance } from '../../common/services/attendanceService';
+import api, { getApiError } from '../../common/services/api';
 import { useAdminToast } from '../context/AdminToastContext';
 
-function todayInCampusTimeZone() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export default function ViewAttendance() {
+  const liveTick = useLiveRefresh();
   const { showToast } = useAdminToast();
-  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [filters, setFilters] = useState({ date: today(), busId: '', routeId: '', search: '' });
+  const [searchInput, setSearchInput] = useState('');
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState('');
-  const [dateFilter, setDateFilter] = useState(todayInCampusTimeZone);
-  const [busFilter, setBusFilter] = useState('All');
-  const [routeFilter, setRouteFilter] = useState('All');
-
+  function change(name, value) { setPage(1); setFilters(previous => ({ ...previous, [name]: value })); }
+  useEffect(() => {
+    const timer = setTimeout(() => { setPage(1); setFilters(previous => previous.search === searchInput ? previous : ({ ...previous, search: searchInput })); }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
   useEffect(() => {
     const controller = new AbortController();
-    getAdminAttendance({ signal: controller.signal })
-      .then(setAttendanceRecords)
-      .catch((requestError) => {
-        if (!controller.signal.aborted) setError(getApiError(requestError, 'attendance'));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
+    setLoading(true); setError('');
+    api.get('/admin/attendance/records', { params: { ...filters, page, limit: 50 }, signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setResult(data); })
+      .catch(e => { if (!controller.signal.aborted) setError(getApiError(e, 'attendance')); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [reload]);
-
-  const studentSummaries = useMemo(() => {
-    const recordsByStudent = new Map();
-    attendanceRecords.forEach((record) => {
-      const studentId = record.student?._id || record.student;
-      if (!studentId) return;
-      const entries = recordsByStudent.get(String(studentId)) || [];
-      entries.push(record);
-      recordsByStudent.set(String(studentId), entries);
-    });
-    return new Map(
-      [...recordsByStudent].map(([studentId, records]) => [
-        studentId,
-        summarizeAttendance(records).percentage,
-      ]),
-    );
-  }, [attendanceRecords]);
-
-  const availableBuses = useMemo(
-    () => [...new Set(attendanceRecords.map((record) => record.bus?.busNumber).filter(Boolean))].sort(),
-    [attendanceRecords],
-  );
-  const availableRoutes = useMemo(
-    () => [...new Set(attendanceRecords.map((record) => record.route?.routeName).filter(Boolean))].sort(),
-    [attendanceRecords],
-  );
-
-  // Stats
-  const todayPresent = attendanceRecords.filter(
-    (record) => String(record.date).slice(0, 10) === todayInCampusTimeZone()
-      && record.status?.toLowerCase() === 'present',
-  ).length;
-
-  const totalToday = attendanceRecords.filter(
-    (record) => String(record.date).slice(0, 10) === todayInCampusTimeZone(),
-  ).length;
-  const rate = totalToday > 0 ? Math.round((todayPresent / totalToday) * 100) : 0;
-
-  const filteredRecords = useMemo(() => {
-    return attendanceRecords.map((record) => {
-      const student = record.student && typeof record.student === 'object' ? record.student : {};
-      const bus = record.bus && typeof record.bus === 'object' ? record.bus : {};
-      const route = record.route && typeof record.route === 'object' ? record.route : {};
-      const driver = record.driver && typeof record.driver === 'object' ? record.driver : {};
-      const normalized = {
-        id: record._id,
-        student: student.name || 'Unknown student',
-        enrollmentNumber: student.studentId || 'N/A',
-        studentKey: String(student._id || record.student || ''),
-        busPassId: record.busPassId || 'N/A',
-        bus: bus.busNumber || 'N/A',
-        route: route.routeName || 'N/A',
-        driver: driver.name || 'N/A',
-        date: String(record.date).slice(0, 10),
-        status: record.status ? record.status.charAt(0).toUpperCase() + record.status.slice(1) : 'Unknown',
-        attendanceRate: studentSummaries.get(String(student._id || record.student || '')) ?? 0,
-      };
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        normalized.student.toLowerCase().includes(q) ||
-        normalized.enrollmentNumber.toLowerCase().includes(q) ||
-        normalized.busPassId.toLowerCase().includes(q) ||
-        normalized.driver.toLowerCase().includes(q);
-
-      const matchesDate = !dateFilter || normalized.date === dateFilter;
-      const matchesBus = busFilter === 'All' || normalized.bus === busFilter;
-      const matchesRoute = routeFilter === 'All' || normalized.route === routeFilter;
-
-      return matchesSearch && matchesDate && matchesBus && matchesRoute ? normalized : null;
-    }).filter(Boolean);
-  }, [attendanceRecords, studentSummaries, searchQuery, dateFilter, busFilter, routeFilter]);
-
-  const handleDownloadReport = async () => {
+  }, [filters, page, liveTick, reload]);
+  const summary = result?.summary || {};
+  const options = result?.options || { buses: [], routes: [] };
+  const rows = result?.data || [];
+  async function download() {
+    if (exporting) return;
+    setExporting(true);
     try {
-      const { downloadAttendanceReport } = await import('../../common/services/attendanceReport');
-      downloadAttendanceReport(filteredRecords, {
-        date: dateFilter || 'All dates',
-        bus: busFilter,
-        route: routeFilter,
-      });
+      const [{ data }, { downloadAttendanceReport }] = await Promise.all([
+        api.get('/admin/attendance/records', { params: { ...filters, export: true }, timeout: 60000 }),
+        import('../../common/services/attendanceReport'),
+      ]);
+      downloadAttendanceReport(data.data, { date: filters.date || 'All dates', bus: options.buses.find(b => b._id === filters.busId)?.busNumber || 'All', route: options.routes.find(r => r._id === filters.routeId)?.routeName || 'All' });
       showToast('Attendance report downloaded.', 'success');
-    } catch {
-      showToast('The attendance report could not be generated. Please try again.', 'error');
-    }
-  };
-
+    } catch { showToast('Could not export attendance. Please try again.', 'error'); }
+    finally { setExporting(false); }
+  }
   const columns = [
-    {
-      title: 'Student',
-      key: 'student',
-      render: (val, row) => (
-        <div>
-          <strong>{val}</strong>
-          <div style={{ fontSize: '12px', color: 'var(--admin-text-secondary)' }}>
-            {row.enrollmentNumber}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Bus Pass ID',
-      key: 'busPassId',
-      render: (val) => <code>{val}</code>,
-    },
-    { title: 'Bus', key: 'bus' },
-    { title: 'Route', key: 'route' },
-    { title: 'Driver', key: 'driver' },
-    { title: 'Date', key: 'date' },
-    {
-      title: 'Status',
-      key: 'status',
-      render: (val) => <StatusBadge status={val} />,
-    },
-    {
-      title: 'Attendance',
-      key: 'attendanceRate',
-      render: (val) => <strong>{val}%</strong>,
-    },
+    { title: 'Student', key: 'student', render: (value, row) => <div><strong>{value}</strong><div style={{ fontSize: 12 }}>{row.enrollmentNumber}</div></div> },
+    { title: 'Bus Pass ID', key: 'busPassId', render: value => <code>{value}</code> },
+    { title: 'Bus', key: 'bus' }, { title: 'Route', key: 'route' }, { title: 'Driver', key: 'driver' }, { title: 'Date', key: 'date' },
+    { title: 'Status', key: 'status', render: value => <StatusBadge status={value} /> },
+    { title: 'All-time Attendance', key: 'attendanceRate', render: value => <strong>{value}%</strong> },
   ];
-
-  return (
-    <div className="admin-page-container">
-      {/* Header */}
-      <div className="admin-page-header">
-        <div className="admin-page-header-text">
-          <h1>Attendance</h1>
-          <p>Daily student boarding logs and transit verification.</p>
-        </div>
-        <div className="admin-page-actions">
-          <button
-            type="button"
-            className="admin-btn admin-btn-primary"
-            onClick={handleDownloadReport}
-            disabled={loading || Boolean(error) || filteredRecords.length === 0}
-          >
-            <Icon name="download" size={16} />
-            Download PDF Report
-          </button>
-        </div>
-      </div>
-
-      {/* Cards */}
-      <div className="admin-stat-grid">
-        <StatCard
-          title="Today's Present Students"
-          value={todayPresent}
-          subtitle="Boarded buses today"
-          icon="clipboard-check"
-        />
-        <StatCard
-          title="Total Records"
-          value={attendanceRecords.length}
-          subtitle="Historical boarding logs"
-          icon="file-text"
-        />
-        <StatCard
-          title="Attendance Rate"
-          value={`${rate}%`}
-          subtitle="Today's turnout ratio"
-          icon="users"
-        />
-      </div>
-
-      {error && (
-        <div className="admin-card" role="alert" style={{ marginBottom: '20px' }}>
-          <p>{error}</p>
-          <button
-            type="button"
-            className="admin-btn admin-btn-secondary admin-btn-sm"
-            onClick={() => {
-              setLoading(true);
-              setError('');
-              setReload((value) => value + 1);
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      )}
-
-      {/* Controls Bar */}
-      <div className="admin-controls-bar">
-        <div className="admin-filters-group">
-          <div className="admin-search-input-wrap">
-            <Icon name="search" size={16} />
-            <input
-              type="search"
-              placeholder="Search Student, Pass ID, Driver..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search attendance"
-            />
-          </div>
-
-          <input
-            type="date"
-            className="admin-form-input"
-            style={{ width: 'auto', height: '40px', padding: '0 12px' }}
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            aria-label="Filter by date"
-          />
-
-          <select
-            className="admin-filter-select"
-            value={busFilter}
-            onChange={(e) => setBusFilter(e.target.value)}
-            aria-label="Filter by bus"
-          >
-            <option value="All">All Buses</option>
-            {availableBuses.map((bus) => (
-              <option key={bus} value={bus}>
-                {bus}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="admin-filter-select"
-            value={routeFilter}
-            onChange={(e) => setRouteFilter(e.target.value)}
-            aria-label="Filter by route"
-          >
-            <option value="All">All Routes</option>
-            {availableRoutes.map((route) => (
-              <option key={route} value={route}>
-                {route}
-              </option>
-            ))}
-          </select>
-
-          {dateFilter && (
-            <button
-              type="button"
-              className="admin-btn admin-btn-secondary admin-btn-sm"
-              onClick={() => setDateFilter('')}
-            >
-              Clear Date
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Table */}
-      {loading ? (
-        <p className="admin-card" role="status">Loading attendance records...</p>
-      ) : !error && (
-        <DataTable
-          columns={columns}
-          data={filteredRecords}
-          keyField="id"
-          emptyMessage="No attendance records found."
-          emptySubtitle="Try selecting another date or adjusting your filters."
-        />
-      )}
+  return <div className="admin-page-container" aria-busy={loading}>
+    <div className="admin-page-header"><div className="admin-page-header-text"><h1>Attendance</h1><p>Daily student boarding logs and transit verification.</p></div><div className="admin-page-actions">
+      <button type="button" className="admin-btn admin-btn-primary" onClick={download} disabled={loading || searchInput !== filters.search || exporting || Boolean(error) || !result?.pagination.total}><Icon name="download" size={16} />{exporting ? 'Preparing report…' : 'Download PDF Report'}</button>
+    </div></div>
+    <div className="admin-stat-grid">
+      <StatCard title="Today's Present Students" value={summary.todayPresent ?? '—'} subtitle="Boarded buses today" icon="clipboard-check" />
+      <StatCard title="Total Records" value={summary.totalRecords ?? '—'} subtitle="Historical boarding logs" icon="file-text" />
+      <StatCard title="Attendance Rate" value={summary.todayRate === undefined ? '—' : summary.todayRate + '%'} subtitle="Today's recorded turnout ratio" icon="users" />
     </div>
-  );
+    <div className="admin-controls-bar"><div className="admin-filters-group">
+      <div className="admin-search-input-wrap"><Icon name="search" size={16} /><input type="search" aria-label="Search attendance" placeholder="Search Student, Pass ID, Driver..." value={searchInput} onChange={e => setSearchInput(e.target.value)} /></div>
+      <input type="date" className="admin-form-input" style={{ width: 'auto' }} aria-label="Filter by date" value={filters.date} onChange={e => change('date', e.target.value)} />
+      <select className="admin-filter-select" aria-label="Filter by bus" value={filters.busId} onChange={e => change('busId', e.target.value)}><option value="">All Buses</option>{options.buses.map(bus => <option key={bus._id} value={bus._id}>{bus.busNumber}</option>)}</select>
+      <select className="admin-filter-select" aria-label="Filter by route" value={filters.routeId} onChange={e => change('routeId', e.target.value)}><option value="">All Routes</option>{options.routes.map(route => <option key={route._id} value={route._id}>{route.routeName}</option>)}</select>
+      {filters.date && <button type="button" className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => change('date', '')}>Clear Date</button>}
+    </div></div>
+    {error && <div className="admin-card" role="alert"><p>{error}</p><button type="button" className="admin-btn admin-btn-secondary" onClick={() => setReload(n => n + 1)}>Try again</button></div>}
+    {loading && <p role="status">Updating attendance records…</p>}
+    {!result && loading ? null : <div style={{ opacity: loading ? 0.5 : 1 }}><DataTable columns={columns} data={rows} keyField="id" emptyMessage="No attendance records found." emptySubtitle="Try another date or adjust your filters." /></div>}
+    {result && <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+      <button type="button" className="admin-btn admin-btn-secondary" disabled={loading || page <= 1} onClick={() => setPage(n => n - 1)}>Previous</button>
+      <span aria-live="polite">Page {page} of {Math.max(1, result.pagination.pages)} · {result.pagination.total} matching records</span>
+      <button type="button" className="admin-btn admin-btn-secondary" disabled={loading || page >= result.pagination.pages} onClick={() => setPage(n => n + 1)}>Next</button>
+    </div>}
+  </div>;
 }

@@ -1,3 +1,4 @@
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
 import PassengerStatus from "../components/ui/PassengerStatus";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/layout/AppLayout";
@@ -5,6 +6,7 @@ import Spinner from "../components/ui/Spinner";
 import { getStudents } from "../api/driverApi";
 
 export default function Students() {
+  const liveTick = useLiveRefresh();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -14,6 +16,7 @@ export default function Students() {
   useEffect(() => {
     async function load() {
       try {
+        setError("");
         const res = await getStudents();
         if (res.data.success) {
           setStudents(res.data.students || []);
@@ -27,7 +30,7 @@ export default function Students() {
       }
     }
     load();
-  }, []);
+  }, [liveTick]);
 
   if (loading) return <Spinner />;
 

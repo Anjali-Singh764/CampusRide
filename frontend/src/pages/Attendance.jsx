@@ -1,3 +1,4 @@
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
 import PassengerStatus from "../components/ui/PassengerStatus";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/layout/AppLayout";
@@ -5,6 +6,7 @@ import Spinner from "../components/ui/Spinner";
 import { getTodayAttendance } from "../api/driverApi";
 
 export default function Attendance() {
+  const liveTick = useLiveRefresh();
   const [filter, setFilter] = useState("All");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -13,6 +15,7 @@ export default function Attendance() {
   useEffect(() => {
     async function load() {
       try {
+        setError("");
         const res = await getTodayAttendance();
         if (res.data.success) {
           setData(res.data);
@@ -26,7 +29,7 @@ export default function Attendance() {
       }
     }
     load();
-  }, []);
+  }, [liveTick]);
 
   if (loading) return <Spinner />;
 

@@ -1,3 +1,6 @@
+import AttendanceChart from "../common/components/AttendanceChart";
+import MetricChart from "../common/components/MetricChart";
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AppLayout from "../components/layout/AppLayout";
@@ -5,6 +8,7 @@ import Spinner from "../components/ui/Spinner";
 import { getDashboard } from "../api/driverApi";
 
 export default function Dashboard() {
+  const liveTick = useLiveRefresh();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -12,6 +16,7 @@ export default function Dashboard() {
   useEffect(() => {
     (async () => {
       try {
+        setError("");
         const res = await getDashboard();
         if (res.data.success) setData(res.data.dashboard);
         else setError(res.data.message || "Failed to load");
@@ -21,7 +26,7 @@ export default function Dashboard() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [liveTick]);
 
   if (loading) return <Spinner />;
 
@@ -124,6 +129,12 @@ export default function Dashboard() {
         ))}
       </div>
 
+      <div className="card p-5 mb-4"><AttendanceChart title="Current route attendance · last 7 days" data={data?.attendanceTrend} /></div>
+      <MetricChart title={'Today’s passengers · ' + (data?.date || '')} note="Live attendance for your current bus and route. Refreshes every 30 seconds." items={[
+        { label: 'Boarded', value: data?.todayCounts?.boarded, color: '#059669' },
+        { label: 'Pending', value: data?.todayCounts?.pending, color: '#d97706' },
+        { label: 'Absent', value: data?.todayCounts?.absent, color: '#e11d48' },
+      ]} />
       {/* Primary actions */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">
         <Link

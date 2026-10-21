@@ -1,3 +1,4 @@
+import MetricChart from '../../common/components/MetricChart';
 import { useState } from 'react';
 import StatCard from '../components/StatCard';
 import DataTable from '../components/DataTable';
@@ -87,6 +88,10 @@ export default function AdminDashboard() {
 
       <div className="admin-card" style={{ padding: 24, marginBottom: 24 }}><AttendanceChart title="Student Attendance — Last 7 Days" data={dashboardOverview.attendanceTrend} /></div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20 }}>
+        <MetricChart title="Transport request decisions" items={['pending', 'approved', 'rejected'].map(status => ({ label: status[0].toUpperCase() + status.slice(1), value: dashboardOverview.requestCounts?.find(r => r._id === status)?.count || 0 }))} />
+        <MetricChart title={'Attendance today · ' + dashboardOverview.date} note="Recorded attendance only. Refreshes every 30 seconds." items={['present', 'absent'].map(status => ({ label: status === 'present' ? 'Present' : 'Absent', value: dashboardOverview.todayCounts?.find(r => r._id === status)?.count || 0, color: status === 'present' ? '#059669' : '#e11d48' }))} />
+      </div>
       {/* Second Section: Recent Transport Requests */}
       <div className="admin-card" style={{ marginBottom: '28px' }}>
         <div className="admin-card-header">

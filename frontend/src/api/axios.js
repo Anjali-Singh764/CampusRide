@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:5000/api/driver",
+  baseURL: (import.meta.env?.VITE_API_URL?.replace(/\/$/, '') || '/api') + '/driver',
   headers: {
     "Content-Type": "application/json",
   },

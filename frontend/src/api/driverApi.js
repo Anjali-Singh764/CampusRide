@@ -43,6 +43,9 @@ export const getDashboard = () =>
     const boarded = Math.min(todayAttendance, assignedStudents);
     return {
       dashboard: {
+        attendanceTrend: data.attendanceTrend || [],
+        date: data.date,
+        todayCounts: { boarded: data.todayAttendance, absent: data.absent, pending: data.pending },
         driverName: driver.name,
         driverId: driver.driverId,
         assignedBus: bus || {},

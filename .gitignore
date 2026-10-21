@@ -17,3 +17,8 @@ Thumbs.db
 # Editor directories
 .vscode/
 .idea/
+
+# Vercel local project metadata and environment files
+.vercel/
+.env.*
+!.env.example

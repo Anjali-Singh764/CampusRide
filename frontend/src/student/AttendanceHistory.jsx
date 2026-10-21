@@ -1,21 +1,23 @@
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
 import { useEffect, useState } from "react";
 import { apiRequest } from "./api";
 import { getApiError } from "../common/services/api";
 
 export default function AttendanceHistory() {
+  const liveTick = useLiveRefresh();
   const [attendanceRecords, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError('');
+    setError('');
     apiRequest('/students/attendance', { signal: controller.signal })
       .then(res => { if (!controller.signal.aborted) setRecords(res.data.map(r => ({ ...r, date: new Date(r.date).toLocaleDateString('en-IN', { timeZone: 'UTC' }), bus: r.bus?.busNumber || '—', route: r.route?.routeName || '—', status: r.status === 'present' ? 'Present' : 'Absent' }))); })
       .catch(e => { if (!controller.signal.aborted) setError(getApiError(e)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, liveTick]);
   if (loading) return <p role="status">Loading attendance…</p>;
   if (error) return <div className="panel" role="alert"><p>{error}</p><button className="primary-button" onClick={() => setRevision(v => v + 1)}>Retry</button></div>;
 

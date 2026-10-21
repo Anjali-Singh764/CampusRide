@@ -1,3 +1,5 @@
+import useLiveRefresh from "../common/hooks/useLiveRefresh";
+import MetricChart from "../common/components/MetricChart";
 import { useState, useEffect } from "react";
 import AttendanceHistory from "./AttendanceHistory";
 import TransportRequestStatus from "./TransportRequestStatus";
@@ -8,6 +10,7 @@ import { getApiError } from "../common/services/api";
 import AttendanceChart from "../common/components/AttendanceChart";
 
 export default function StudentApp() {
+  const liveTick = useLiveRefresh();
   const { user, logout } = useAuth();
   const [page, setPage] = useState("dashboard");
 
@@ -33,7 +36,7 @@ export default function StudentApp() {
   useEffect(() => {
     let cancelled = false;
     async function fetchAll() {
-      setLoading(true); setLoadError("");
+      setLoadError("");
       try {
         const [profileRes, dashRes, reqRes] = await Promise.allSettled([
           apiRequest("/students/profile"),
@@ -59,14 +62,12 @@ export default function StudentApp() {
 
         if (dashRes.status === "fulfilled" && dashRes.value?.success) {
           setDashData(dashRes.value.data);
-          if (dashRes.value.data?.assignment) {
-            setAssignment(dashRes.value.data.assignment);
-          }
+          setAssignment(dashRes.value.data?.assignment || null);
         }
 
         if (reqRes.status === "fulfilled" && reqRes.value?.success) {
           setTransportReq(reqRes.value.data);
-        }
+        } else { setTransportReq(null); }
       } catch (e) {
         if (!cancelled) setLoadError(getApiError(e));
       } finally {
@@ -75,7 +76,7 @@ export default function StudentApp() {
     }
     fetchAll();
     return () => { cancelled = true; };
-  }, [revision]);
+  }, [revision, liveTick]);
 
   if (loadError) return <div className="student-portal"><div className="panel" role="alert"><p>{loadError}</p><button className="primary-button" onClick={() => setRevision(v => v + 1)}>Retry</button></div></div>;
 
@@ -159,6 +160,10 @@ function Dashboard({ profile, dashData, setPage }) {
       </section>
 
       <div className="panel"><AttendanceChart title="My Attendance — Last 30 Days" data={dashData?.attendanceTrend} /></div>
+      <MetricChart title="My attendance breakdown · last 30 days" note="Only recorded attendance counts. Days without a record are not marked absent." items={[
+        { label: 'Present', value: (dashData?.attendanceTrend || []).reduce((n, d) => n + d.present, 0), color: '#059669' },
+        { label: 'Absent', value: (dashData?.attendanceTrend || []).reduce((n, d) => n + d.absent, 0), color: '#e11d48' },
+      ]} />
 
       <section className="panel">
         <h2>Bus Pass Application</h2>
@@ -463,8 +468,7 @@ function Profile({ profile, setProfile }) {
           <label>Department</label>
           <input value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} disabled={saving} />
 
-          <label>Semester</label>
-          <input value={form.semester} disabled />
+
 
           {error   && <p className="error">{error}</p>}
           {message && <p className="success">{message}</p>}

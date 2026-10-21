@@ -12,15 +12,21 @@ function dateFilter(query = {}) {
   return {};
 }
 
-async function attendanceTrend(student, length = 7) {
+async function attendanceTrend(student, length = 7, scope = {}) {
   const end = day(); end.setUTCDate(end.getUTCDate() + 1);
   const start = new Date(end); start.setUTCDate(start.getUTCDate() - length);
-  return Attendance.aggregate([
-    { $match: { ...(student ? { student } : {}), date: { $gte: start, $lt: end } } },
+  const rows = await Attendance.aggregate([
+    { $match: { ...scope, ...(student ? { student } : {}), date: { $gte: start, $lt: end } } },
     { $group: { _id: '$date', present: { $sum: { $cond: [{ $eq: ['$status', 'present'] }, 1, 0] } }, absent: { $sum: { $cond: [{ $eq: ['$status', 'absent'] }, 1, 0] } } } },
     { $sort: { _id: 1 } },
     { $project: { _id: 0, date: { $dateToString: { date: '$_id', format: '%Y-%m-%d' } }, present: 1, absent: 1 } },
   ]);
+  const byDate = new Map(rows.map(row => [row.date, row]));
+  return Array.from({ length }, (_, index) => {
+    const current = new Date(start); current.setUTCDate(current.getUTCDate() + index);
+    const date = current.toISOString().slice(0, 10);
+    return byDate.get(date) || { date, present: 0, absent: 0 };
+  });
 }
 // Pass identifiers remain stored on BusAssignment; expose them in API responses.
 const withBusPass = record => ({ ...record.toJSON(), busPassId: record.assignment?.busPassId || null });
