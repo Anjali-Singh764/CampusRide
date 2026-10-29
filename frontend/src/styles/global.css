@@ -14,10 +14,12 @@
   --color-danger: #DC2626;
 }
 
+/* Base styles must not override Tailwind utility colors and sizing. */
+@layer base {
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; font-size: 15px; line-height: 1.6; }
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { color: var(--text); line-height: 1.25; font-weight: 650; letter-spacing: -.035em; }
+h1, h2, h3 { color: inherit; line-height: 1.25; font-weight: 650; letter-spacing: -.035em; }
 h1 { font-size: 34px; } h2 { font-size: 27px; } h3 { font-size: 19px; }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
@@ -28,6 +30,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 img, svg { max-width: 100%; }
 button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #2563eb; outline-offset: 4px; }
 ::selection { background: #dbeafe; }
+}
 .container { width: min(1184px, calc(100% - 64px)); margin-inline: auto; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 20px; border: 1px solid transparent; border-radius: var(--radius); font-size: 14px; font-weight: 600; line-height: 1.4; transition: background .15s, border-color .15s; }
 .btn-primary { background: var(--primary); color: white; }
@@ -97,9 +100,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 .login-bg { background: radial-gradient(ellipse at 15% 15%, #1b3a6b, #0d1b2a 70%); }
 @media (prefers-reduced-motion: reduce) { .animate-fade-up, .animate-fade-in, .animate-scale-in, .animate-slide-up, .animate-slide-right { animation: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 600px) { .container { width: calc(100% - 40px); } h1 { font-size: 30px; } h2 { font-size: 24px; } }
+@media (max-width: 600px) { .container { width: calc(100% - 40px); } }
+@layer base { @media (max-width: 600px) { h1 { font-size: 30px; } h2 { font-size: 24px; } } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
 .dropdown { position: absolute; top: calc(100% + 10px); right: 0; min-width: 190px; padding: 6px; background: white; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px #0f172a0f; z-index: 25; }
 .dropdown a, .dropdown button { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px; border: 0; background: white; border-radius: 4px; font-size: 14px; text-align: left; }
 .dropdown a:hover, .dropdown button:hover { background: var(--bg); }
+
+/* Let grid/flex children shrink while tables keep their own scroll area. */
+main, section, form, fieldset { min-width: 0; }
+input, select, textarea { max-width: 100%; min-width: 0; }
+h1, h2, h3, p { overflow-wrap: anywhere; }
+.attendance-chart { min-width: 0; max-width: 100%; }
+.attendance-chart details { overflow-x: auto; }
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px; }
+  .modal-actions { flex-wrap: wrap; }
+}

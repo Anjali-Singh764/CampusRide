@@ -7,6 +7,7 @@ router.use(protect, authorize('driver'));
 router.get('/profile', wrap(controller.getProfile));
 router.get('/dashboard', wrap(controller.getDriverDashboard));
 router.get('/bus', wrap(controller.getAssignedBus));
+router.post('/trip/advance', wrap(controller.advanceTrip));
 router.get('/route', wrap(controller.getAssignedRoute));
 router.get('/route/pickup-points', wrap(controller.getAssignedRoutePickupPoints));
 router.get('/students', wrap(controller.getAssignedStudents));

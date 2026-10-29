@@ -90,7 +90,7 @@ export default function AdminDashboard() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20 }}>
         <MetricChart title="Transport request decisions" items={['pending', 'approved', 'rejected'].map(status => ({ label: status[0].toUpperCase() + status.slice(1), value: dashboardOverview.requestCounts?.find(r => r._id === status)?.count || 0 }))} />
-        <MetricChart title={'Attendance today · ' + dashboardOverview.date} note="Recorded attendance only. Refreshes every 30 seconds." items={['present', 'absent'].map(status => ({ label: status === 'present' ? 'Present' : 'Absent', value: dashboardOverview.todayCounts?.find(r => r._id === status)?.count || 0, color: status === 'present' ? '#059669' : '#e11d48' }))} />
+        <MetricChart title={'Attendance today · ' + dashboardOverview.date} note="Recorded attendance only. Refreshes every 30 seconds." items={['present', 'absent'].map(status => ({ label: status === 'present' ? 'Present' : 'Absent', value: dashboardOverview.todayCounts?.find(r => r._id === status)?.count || 0, color: status === 'present' ? '#648ba6' : '#bc9974' }))} />
       </div>
       {/* Second Section: Recent Transport Requests */}
       <div className="admin-card" style={{ marginBottom: '28px' }}>

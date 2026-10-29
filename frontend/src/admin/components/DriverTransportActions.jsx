@@ -18,7 +18,6 @@ export default function DriverTransportActions({ driver, routes, onSaved }) {
   useEffect(() => {
     if (mode !== 'students') return;
     const controller = new AbortController();
-    setPassengers(null); setError('');
     api.get('/admin/drivers/' + driver.id + '/students', { signal: controller.signal })
       .then(res => { if (!controller.signal.aborted) setPassengers(res.data.data); })
       .catch(e => { if (!controller.signal.aborted) setError(getApiError(e)); });
@@ -37,7 +36,7 @@ export default function DriverTransportActions({ driver, routes, onSaved }) {
   }
   return <>
     <button className="admin-btn admin-btn-secondary admin-btn-sm" type="button" onClick={() => { setMode('route'); setRouteId(''); setConfirmed(false); setError(''); }}>Assign / change route</button>
-    <button className="admin-btn admin-btn-secondary admin-btn-sm" type="button" onClick={() => { setMode('students'); setError(''); }}>Students</button>
+    <button className="admin-btn admin-btn-secondary admin-btn-sm" type="button" onClick={() => { setPassengers(null); setMode('students'); setError(''); }}>Students</button>
     {mode === 'route' && createPortal(<AdminModal open title={'Route assignment · ' + driver.name} onClose={() => { if (!busy) setMode(''); }} size="md">
       <p>Current route: <strong>{oldRoute?.routeName || 'Unassigned'}</strong> · Bus: {driver.assignedBus}</p>
       <div className="admin-form-group"><label className="admin-form-label" htmlFor={'route-' + driver.id}>Destination route</label>

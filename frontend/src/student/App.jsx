@@ -161,8 +161,8 @@ function Dashboard({ profile, dashData, setPage }) {
 
       <div className="panel"><AttendanceChart title="My Attendance — Last 30 Days" data={dashData?.attendanceTrend} /></div>
       <MetricChart title="My attendance breakdown · last 30 days" note="Only recorded attendance counts. Days without a record are not marked absent." items={[
-        { label: 'Present', value: (dashData?.attendanceTrend || []).reduce((n, d) => n + d.present, 0), color: '#059669' },
-        { label: 'Absent', value: (dashData?.attendanceTrend || []).reduce((n, d) => n + d.absent, 0), color: '#e11d48' },
+        { label: 'Present', value: (dashData?.attendanceTrend || []).reduce((n, d) => n + d.present, 0), color: '#648ba6' },
+        { label: 'Absent', value: (dashData?.attendanceTrend || []).reduce((n, d) => n + d.absent, 0), color: '#bc9974' },
       ]} />
 
       <section className="panel">

@@ -131,9 +131,9 @@ export default function Dashboard() {
 
       <div className="card p-5 mb-4"><AttendanceChart title="Current route attendance · last 7 days" data={data?.attendanceTrend} /></div>
       <MetricChart title={'Today’s passengers · ' + (data?.date || '')} note="Live attendance for your current bus and route. Refreshes every 30 seconds." items={[
-        { label: 'Boarded', value: data?.todayCounts?.boarded, color: '#059669' },
-        { label: 'Pending', value: data?.todayCounts?.pending, color: '#d97706' },
-        { label: 'Absent', value: data?.todayCounts?.absent, color: '#e11d48' },
+        { label: 'Boarded', value: data?.todayCounts?.boarded, color: '#648ba6' },
+        { label: 'Pending', value: data?.todayCounts?.pending, color: '#9b99ad' },
+        { label: 'Absent', value: data?.todayCounts?.absent, color: '#bc9974' },
       ]} />
       {/* Primary actions */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">

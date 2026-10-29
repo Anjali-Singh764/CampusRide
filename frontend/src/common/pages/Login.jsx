@@ -122,7 +122,7 @@ export default function Login() {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="you@university.edu"
+          placeholder="name@gsfcuniversity.ac.in"
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);

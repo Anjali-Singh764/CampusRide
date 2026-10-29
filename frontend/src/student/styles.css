@@ -646,3 +646,6 @@
   background: #dcefe5;
 }
 .student-portal .sidebar h2 { color: var(--white); }
+
+.student-portal .content { min-width: 0; }
+.student-portal .request-status-header { flex-wrap: wrap; }

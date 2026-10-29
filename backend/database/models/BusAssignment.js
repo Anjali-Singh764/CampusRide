@@ -57,6 +57,7 @@ const busAssignmentSchema = new mongoose.Schema(
 );
 
 busAssignmentSchema.index({ student: 1 }, { unique: true, partialFilterExpression: { status: "active" } });
+busAssignmentSchema.index({ bus: 1, route: 1, status: 1 });
 const BusAssignment = mongoose.model("BusAssignment", busAssignmentSchema);
 
 module.exports = BusAssignment;

@@ -342,7 +342,7 @@ export default function ManageStudents() {
               <input
                 type="email"
                 className={`admin-form-input ${formErrors.email ? 'is-invalid' : ''}`}
-                placeholder="e.g. student@campus.edu"
+                placeholder="e.g. student@gsfcuniversity.ac.in"
                 disabled={Boolean(editingStudent)}
                 value={formData.email}
                 onChange={(e) => {

@@ -1,3 +1,4 @@
+const DriverTrip = require('../../database/models/DriverTrip');
 const mongoose = require('mongoose');
 const Driver = require('../../database/models/Driver');
 const Bus = require('../../database/models/Bus');
@@ -38,7 +39,11 @@ exports.getDriverDashboard = async (req, res) => {
   return ok(res, { driver, bus, route, assignedStudents: students, todayAttendance, absent, pending: Math.max(0, students - todayAttendance - absent), attendanceTrend: trend, date: day().toISOString().slice(0, 10) });
 };
 exports.getAssignedBus = async (req, res) => ok(res, req.account.assignedBus ? await assignedBus(req.account) : null);
-exports.getAssignedRoute = async (req, res) => ok(res, req.account.assignedRoute ? await assignedRoute(req.account) : null);
+exports.getAssignedRoute = async (req, res) => {
+  if (!req.account.assignedRoute) return ok(res, null);
+  const [route, trip] = await Promise.all([assignedRoute(req.account), DriverTrip.findOne({ bus: req.account.assignedBus, route: req.account.assignedRoute, date: day() }).lean()]);
+  return ok(res, { ...route.toJSON(), trip });
+};
 exports.getAssignedRoutePickupPoints = async (req, res) => {
   if (!req.account.assignedRoute) return ok(res, []);
   await assignedRoute(req.account);
@@ -46,8 +51,14 @@ exports.getAssignedRoutePickupPoints = async (req, res) => {
 };
 exports.getAssignedStudents = async (req, res) => {
   if (!req.account.assignedBus || !req.account.assignedRoute) return ok(res, []);
-  await assignedBus(req.account); await assignedRoute(req.account);
-  return ok(res, await BusAssignment.find({ bus: req.account.assignedBus, route: req.account.assignedRoute, status: 'active' }).populate('student pickupPoint'));
+  await Promise.all([assignedBus(req.account), assignedRoute(req.account)]);
+  const [assignments, records] = await Promise.all([
+    BusAssignment.find({ bus: req.account.assignedBus, route: req.account.assignedRoute, status: 'active' }).populate('student', 'name studentId collegeEmail transportStatus').populate('pickupPoint', 'name sequence').lean(),
+    Attendance.find({ bus: req.account.assignedBus, route: req.account.assignedRoute, date: day() }).select('student status boardingTime').lean(),
+  ]);
+  const byStudent = new Map(records.map(record => [String(record.student), record]));
+  return ok(res, assignments.filter(a => a.student).map(a => ({ ...a, attendance: byStudent.get(String(a.student._id)) || null })));
+
 };
 exports.verifyBusPassId = async (req, res) => ok(res, await verify(req.account, req.body.busPassId), 'Bus pass verified');
 exports.markAttendance = async (req, res) => {
@@ -56,6 +67,8 @@ exports.markAttendance = async (req, res) => {
     const driver = found(await Driver.findByIdAndUpdate(req.user.id, { $inc: { __v: 1 } }, { session, returnDocument: 'after' }), 'Driver');
     const assignment = await verify(driver, req.body.busPassId, session);
     const date = day();
+    const trip = await DriverTrip.findOne({ bus: driver.assignedBus, route: driver.assignedRoute, date }).session(session);
+    if (trip?.completedAt || trip?.departedStops.some(stop => sameId(stop, assignment.pickupPoint))) fail(409, 'Attendance for this stop has been finalized.');
     if (req.body.date && day(req.body.date).getTime() !== date.getTime()) fail(400, 'Attendance can only be marked for today.');
     const status = req.body.status || 'present';
     if (!['present', 'absent'].includes(status)) fail(400, 'Choose present or absent.');
@@ -91,4 +104,36 @@ exports.getMyProblems = async (req, res) => {
     .filter(problem => sameId(problem.driver, req.account))
     .sort((first, second) => second.reportedAt - first.reportedAt);
   return ok(res, problems);
+};
+
+// Departure and boarding share the driver lock so a present record is never overwritten.
+exports.advanceTrip = async (req, res) => {
+  const result = await mongoose.connection.transaction(async session => {
+    const driver = found(await Driver.findByIdAndUpdate(req.user.id, { $inc: { __v: 1 } }, { session, returnDocument: 'after' }), 'Driver');
+    const bus = found(await Bus.findById(driver.assignedBus).session(session), 'Assigned bus');
+    const route = found(await Route.findById(driver.assignedRoute).session(session), 'Assigned route');
+    if (!sameId(bus.assignedDriver, driver) || !sameId(route.assignedDriver, driver) || !sameId(route.assignedBus, bus)) fail(403, 'Route is not assigned to this driver.');
+    if (bus.status !== 'active' || route.status !== 'active') fail(409, 'The assigned bus and route must be active.');
+    const date = day();
+    let trip = await DriverTrip.findOne({ bus: bus._id, route: route._id, date }).session(session);
+    if (!trip) [trip] = await DriverTrip.create([{ driver: driver._id, bus: bus._id, route: route._id, date }], { session });
+    if (!['depart', 'complete'].includes(req.body.action)) fail(400, 'Choose depart or complete.');
+    if (trip.completedAt) return trip;
+    const stops = await PickupPoint.find({ route: route._id, status: 'active' }).sort({ sequence: 1, _id: 1 }).session(session);
+    const next = stops.find(stop => !trip.departedStops.some(id => sameId(id, stop)));
+    const complete = req.body.action === 'complete';
+    if (complete && next) fail(409, 'Depart from all pickup points before finalizing at college.');
+    if (!complete && (!next || !sameId(next, req.body.pickupPointId))) fail(409, 'Depart from the next pickup point in route order.');
+    const assignments = await BusAssignment.find({ bus: bus._id, route: route._id, status: 'active', ...(!complete ? { pickupPoint: next._id } : {}) }).session(session);
+    if (assignments.length) await Attendance.bulkWrite(assignments.map(a => ({ updateOne: {
+      filter: { student: a.student, date },
+      update: { $setOnInsert: { student: a.student, date, driver: driver._id, bus: bus._id, route: route._id, pickupPoint: a.pickupPoint, assignment: a._id, status: 'absent', boardingTime: null, markedAt: new Date() } },
+      upsert: true,
+    } })), { session });
+    if (complete) { trip.completedAt = new Date(); trip.departedStops = stops.map(stop => stop._id); }
+    else trip.departedStops.push(next._id);
+    await trip.save({ session });
+    return trip;
+  });
+  return ok(res, result, 'Trip attendance updated');
 };

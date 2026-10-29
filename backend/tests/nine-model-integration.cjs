@@ -52,7 +52,7 @@ async function main() {
   connected = true;
   check('isolated database connection', mongoose.connection.name, database);
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-  check('exactly nine business models', mongoose.modelNames().sort(), ['Admin', 'Attendance', 'Bus', 'BusAssignment', 'Driver', 'PickupPoint', 'Route', 'Student', 'TransportRequest'].sort());
+  check('business models include persisted driver trips', mongoose.modelNames().sort(), ['Admin', 'Attendance', 'Bus', 'BusAssignment', 'Driver', 'DriverTrip', 'PickupPoint', 'Route', 'Student', 'TransportRequest'].sort());
   const http = require('node:http');
   server = http.createServer((req, res) => {
     if (serve && req.method === 'POST' && req.url === '/__test/shutdown') {
@@ -199,7 +199,7 @@ async function main() {
   check('removed admin feature returns 404', (await asAdmin('/bus-problems')).status, 404);
   check('student cannot create assignment', (await asStudent('/buspasses', {})).status, 404);
   const collections = (await mongoose.connection.db.listCollections().toArray()).map(item => item.name).sort();
-  check('exactly nine database collections', collections, ['students', 'drivers', 'admins', 'buses', 'routes', 'pickuppoints', 'transportrequests', 'busassignments', 'attendances'].sort());
+  check('database collections include persisted driver trips', collections, ['students', 'drivers', 'admins', 'buses', 'routes', 'pickuppoints', 'transportrequests', 'busassignments', 'attendances', 'drivertrips'].sort());
   console.log(`PASS ${count} real API/database assertions`);
   if (serve) { console.log(`BROWSER_READY ${base} database=${database}; test password=${password}; accounts student1@campus.example / driver1@campus.example / admin@campus.example`); return; }
   await close();

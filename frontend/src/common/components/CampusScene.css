@@ -78,3 +78,6 @@
 @media (max-width: 440px) { .scene-scale { scale: .62; } }
 @media (max-width: 380px) { .scene-scale { scale: .55; }.scene-viewport { height: 315px; }.scene-tag-pass { font-size: 10px; }.scene-tag-pass strong { font-size: 10px; }.scene-caption { gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { .campus-diorama * { animation: none !important; }.scene-motion-control { display: none; } }
+
+/* A brief introduction avoids continuous motion without a pause control. */
+.campus-diorama * { animation-iteration-count: 1; animation-duration: 4s; }

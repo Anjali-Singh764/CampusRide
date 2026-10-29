@@ -439,7 +439,7 @@ export default function ManageRequests() {
               <div className="admin-form-group">
                 <label className="admin-form-label">Select Bus</label>
                 <select
-                  className="admin-form-select"
+                  className="admin-form-select approval-select"
                   disabled value={approvalData.bus}
                   onChange={(e) =>
                     setApprovalData({ ...approvalData, bus: e.target.value })
@@ -456,7 +456,7 @@ export default function ManageRequests() {
               <div className="admin-form-group">
                 <label className="admin-form-label">Select Route</label>
                 <select
-                  className="admin-form-select"
+                  className="admin-form-select approval-select"
                   disabled value={approvalData.route}
                   onChange={(e) =>
                     setApprovalData({ ...approvalData, route: e.target.value })
@@ -474,7 +474,7 @@ export default function ManageRequests() {
             <div className="admin-form-group">
               <label className="admin-form-label">Pickup Point</label>
               <select
-                className="admin-form-select"
+                className="admin-form-select approval-select"
                 disabled value={approvalData.pickupPoint}
                 onChange={(e) =>
                   setApprovalData({

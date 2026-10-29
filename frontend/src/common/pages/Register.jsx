@@ -5,14 +5,13 @@ import Icon from '../components/Icon';
 import Input from '../components/Input';
 import Loader from '../components/Loader';
 import { useAuth } from '../context/AuthContext';
-import { getDashboardPath } from '../routes/rolePaths';
 import { signupUser } from '../services/authService';
 import { getApiError } from '../services/api';
 import './Auth.css';
 
 export default function Register({ role }) {
   const navigate = useNavigate();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, logout } = useAuth();
   const [values, setValues] = useState({ name: '', email: '', phone: '', studentId: '', department: '', licenseNumber: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
@@ -28,7 +27,6 @@ export default function Register({ role }) {
   }, []);
 
   if (loading) return <Loader />;
-  if (isAuthenticated) return <Navigate to={getDashboardPath(user.role)} replace />;
   if (role !== 'student' && role !== 'driver') return <Navigate to="/login" replace />;
 
   const changeValue = (event) => {
@@ -88,6 +86,7 @@ export default function Register({ role }) {
           : 'Join your university transportation team.'}</p>
       </div>
 
+      {isAuthenticated && <div className="alert" role="status">You are signed in as {user.name} ({user.role}). Registration creates a separate account. <button type="button" className="text-link" onClick={logout}>Sign out to switch accounts</button></div>}
       <form className="auth-form" noValidate onSubmit={handleSubmit} aria-busy={submitting}>
         <Input
           label="Full name"
@@ -105,7 +104,7 @@ export default function Register({ role }) {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder={isStudent ? 'you@university.edu' : 'you@example.com'}
+          placeholder="name@gsfcuniversity.ac.in"
           value={values.email}
           onChange={changeValue}
           error={errors.email}

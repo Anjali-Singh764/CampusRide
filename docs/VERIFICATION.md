@@ -37,3 +37,17 @@ A Vite context-refresh problem discovered during testing was corrected by keepin
 - No production data migration, deletion, deployment or admin provisioning was performed. Existing installations must follow `DATABASE.md` before cutover.
 - The optional email-verification delivery flow was not exercised because SMTP is not configured. Normal signup/login does not depend on it.
 - Role-specific operational APIs were tested; detailed role-specific frontend pages remain separate module work, as required by Issue 1.
+
+
+## Registration, responsive UI, and stop attendance fixes (2026-10-28)
+
+- Student and driver registration remain accessible when another role is signed in. The registration page identifies the existing session and offers explicit sign-out; creating an account does not replace that session.
+- Login and registration examples use `name@gsfcuniversity.ac.in`. Student validation still requires the enrollment-based university address; role authorization is unchanged.
+- Driver **My Route** shows today's persisted trip. Mark boarding through **Verify**, then choose **Depart [stop]**. The server marks only unrecorded students at that stop absent, preserves existing attendance, and enforces stop order. After all stops, **Arrived at college - finalize** closes the trip. These controls are driver-confirmed; the site does not infer movement from GPS.
+- Trips are scoped to bus, route, and campus date (IST), survive reloads, and serialize with boarding through the existing driver transaction lock. A new `DriverTrip` collection stores progress. The database must support transactions, as required by the existing boarding flow.
+- Passenger attendance is returned with assignments in one request. Bus/route/date and active assignment indexes support both driver and admin passenger views.
+- Approval dialog arrows are removed only from its existing disabled bus, route, and pickup-point fields.
+
+Verification commands: `npm test` and `npm run build` in frontend; `npm run test:trip` and `npm test` in backend with `MONGO_URI` pointing to a development replica set. Backend tests create and clean up uniquely named disposable databases.
+
+Validated all three role logins with the existing synthetic development seed, and public/auth pages plus all routed Admin and Driver pages and the Student dashboard at 360, 768, and 1440 pixels. No page-level horizontal overflow or browser JavaScript errors was detected. Full frontend lint has existing unrelated failures; see its output before treating lint as a release gate.

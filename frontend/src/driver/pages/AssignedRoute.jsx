@@ -1,37 +1,58 @@
 import useLiveRefresh from "../../common/hooks/useLiveRefresh";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppLayout from "../components/DriverLayout";
 import Spinner from "../components/Spinner";
-import { getAssignedRoute } from "../services/driverApi";
+import { getAssignedRoute, advanceTrip } from "../services/driverApi";
 
 export default function RoutePage() {
   const liveTick = useLiveRefresh();
+  const requestVersion = useRef(0);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
   const [route, setRoute] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const version = ++requestVersion.current;
     async function load() {
       try {
         setError("");
         const res = await getAssignedRoute();
+        if (version !== requestVersion.current) return;
         if (res.data.success) {
           setRoute(res.data.route);
         } else {
           setError(res.data.message || "No route assigned");
         }
       } catch (err) {
+        if (version !== requestVersion.current) return;
         setError(err.response?.data?.message || "Cannot connect to server");
       } finally {
-        setLoading(false);
+        if (version === requestVersion.current) setLoading(false);
       }
     }
     load();
+    return () => { requestVersion.current += 1; };
   }, [liveTick]);
 
   if (loading) return <Spinner />;
 
   const stops = (route?.stops || []).slice().sort((a, b) => a.sequence - b.sequence);
+
+  const departed = route?.trip?.departedStops || [];
+  const nextStop = stops.find(stop => !departed.includes(stop._id));
+  const updateTrip = async (action) => {
+    if (saving) return;
+    requestVersion.current += 1;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const response = await advanceTrip({ action, pickupPointId: nextStop?._id });
+      setRoute(current => ({ ...current, trip: response.data.data }));
+      setMessage(action === 'complete' ? 'Arrived at college. Attendance finalized.' : 'Stop departed. Unrecorded students at this stop are now absent.');
+    } catch (err) { setError(err.response?.data?.message || 'Could not update attendance. Please retry.'); }
+    finally { setSaving(false); }
+  };
 
   return (
     <AppLayout title="My Route">
@@ -41,6 +62,15 @@ export default function RoutePage() {
         </div>
       )}
 
+      {message && <p role="status" className="alert alert-success mb-4">{message}</p>}
+      {route && <section className="card p-4 mb-4" aria-label="Trip attendance">
+        <h2 className="text-lg">Today's trip</h2>
+        <p className="text-sm mb-3">Mark boarding in Verify before leaving each stop. Departure marks remaining students at that stop absent.</p>
+        {route.trip?.completedAt ? <p>Trip completed. Attendance finalized.</p> : <div className="flex flex-wrap gap-3">
+          {nextStop && <button className="btn btn-primary" disabled={saving} onClick={() => updateTrip('depart')}>Depart {nextStop.name}</button>}
+          <button className="btn btn-secondary" disabled={saving || Boolean(nextStop)} onClick={() => updateTrip('complete')}>Arrived at college - finalize</button>
+        </div>}
+      </section>}
       <div className="max-w-lg animate-fade-up">
         <div className="card p-5 sm:p-6">
           <div className="mb-5 pb-4 border-b border-[#E8F1FA]">
@@ -95,7 +125,7 @@ export default function RoutePage() {
                   <div className="relative z-10 w-7 h-7 rounded-full bg-[#1B3A6B] text-white text-xs font-bold flex items-center justify-center shadow-md shadow-[#1B3A6B]/30">
                     {s.sequence}
                   </div>
-                  <span className="text-sm text-[#0D1B2A] font-medium">{s.name}</span>
+                  <span className="text-sm text-[#0D1B2A] font-medium">{s.name}{departed.includes(s._id) ? " - Departed" : ""}</span>
                 </div>
               ))}
             </div>

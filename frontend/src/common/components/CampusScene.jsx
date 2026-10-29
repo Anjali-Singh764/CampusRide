@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Icon from './Icon';
 import './CampusScene.css';
 
@@ -17,7 +17,6 @@ function Solid({ className = '', front, right, top, children }) {
 const windows = <div className="building-windows">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</div>;
 
 export default function CampusScene() {
-  const [paused, setPaused] = useState(false);
   const scene = useRef(null);
 
   useEffect(() => {
@@ -37,7 +36,7 @@ export default function CampusScene() {
     };
   }, []);
 
-  return <figure ref={scene} className={`campus-diorama${paused ? ' scene-paused' : ''}`}>
+  return <figure ref={scene} className="campus-diorama">
     <div className="scene-label"><span /> A better way to campus</div>
     <div className="scene-viewport" role="img" aria-label="Animated three-dimensional blue campus bus beside university buildings on a raised road platform">
       <div className="scene-halo" aria-hidden="true" />
@@ -60,6 +59,6 @@ export default function CampusScene() {
       <div className="scene-tag scene-tag-pass" aria-hidden="true"><span className="scene-tag-icon"><Icon name="id-card" size={22} /></span><div><small>YOUR NEXT STOP</small><strong>A simpler commute.</strong></div></div>
       <div className="scene-tag scene-tag-route" aria-hidden="true"><Icon name="route" size={20} /><span>Home <span className="tag-route-line" /> Campus</span></div>
     </div>
-    <figcaption className="scene-caption"><span><Icon name="shield" size={15} /> One campus. Better connected.</span><button type="button" className="scene-motion-control" aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? 'Play animation' : 'Pause animation'}<span aria-hidden="true">{paused ? '▷' : 'Ⅱ'}</span></button></figcaption>
+    <figcaption className="scene-caption"><span><Icon name="shield" size={15} /> One campus. Better connected.</span></figcaption>
   </figure>;
 }

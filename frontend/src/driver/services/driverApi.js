@@ -77,7 +77,7 @@ export const getAssignedRoute = () =>
       ? {
           ...route,
           routeNumber: route.routeCode,
-          stops: (route.pickupPoints || []).map((point, index) => ({
+          stops: (route.pickupPoints || []).filter(point => point && point.status === 'active').map((point, index) => ({
             ...point,
             sequence: point.sequence ?? index + 1,
           })),
@@ -85,28 +85,15 @@ export const getAssignedRoute = () =>
       : null,
   }));
 
-// Combine assigned passengers with actual attendance for today.
-export const getStudents = () =>
-  Promise.all([api.get("/driver/students"), api.get("/driver/attendance/today")])
-    .then(([assignments, attendance]) => {
-      const byStudent = new Map(attendance.data.data.map(record => [
-        String(record.student?._id || record.student), record,
-      ]));
-      return {
-        ...assignments,
-        data: {
-          ...assignments.data,
-          students: assignments.data.data.map(({ student, busPassId, _id }) => {
-            const record = byStudent.get(String(student._id));
-            return {
-              ...student, assignmentId: _id, busPassId,
-              status: record?.status === "present" ? "Boarded" : record?.status === "absent" ? "Absent" : "Pending",
-              time: record?.boardingTime || null,
-            };
-          }),
-        },
-      };
-    });
+// Attendance is included in one response; avoid duplicate authentication and population queries.
+export const getStudents = () => mapResponse(api.get('/driver/students'), assignments => ({
+  students: assignments.map(({ student, busPassId, _id, pickupPoint, attendance }) => ({
+    ...student, assignmentId: _id, busPassId, pickupPoint,
+    status: attendance?.status === 'present' ? 'Boarded' : attendance?.status === 'absent' ? 'Absent' : 'Pending',
+    time: attendance?.boardingTime || null,
+  })),
+}));
+export const advanceTrip = (body) => api.post('/driver/trip/advance', body);
 
 export const verifyPass = (busPassId) =>
   mapResponse(api.post("/driver/verify-bus-pass", { busPassId }), (assignment) => ({

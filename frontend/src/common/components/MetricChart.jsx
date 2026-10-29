@@ -6,7 +6,7 @@ export default function MetricChart({ title, items = [], note }) {
     {!items.length ? <p>No records available.</p> : <div style={{ display: 'grid', gap: 12 }}>
       {items.map((item, index) => <div key={item.label}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, marginBottom: 4 }}><span>{item.label}</span><strong>{item.value || 0}</strong></div>
-        <div aria-hidden="true" style={{ background: '#edf3f9', height: 12, borderRadius: 8, overflow: 'hidden' }}><div style={{ width: `${(item.value || 0) / max * 100}%`, height: '100%', borderRadius: 8, background: item.color || ['#2563eb', '#059669', '#d97706', '#be123c'][index % 4] }} /></div>
+        <div aria-hidden="true" style={{ background: '#edf3f9', height: 12, borderRadius: 8, overflow: 'hidden' }}><div style={{ width: `${(item.value || 0) / max * 100}%`, height: '100%', borderRadius: 8, background: item.color || ['#648ba6', '#779b8c', '#bc9974', '#a48595'][index % 4] }} /></div>
       </div>)}
     </div>}
   </section>;

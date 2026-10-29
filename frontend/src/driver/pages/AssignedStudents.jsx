@@ -37,7 +37,8 @@ export default function Students() {
   const filtered = students.filter((s) => {
     const matchSearch =
       (s.name || "").toLowerCase().includes(search.toLowerCase()) ||
-      (s.busPassId || "").toLowerCase().includes(search.toLowerCase());
+      (s.busPassId || "").toLowerCase().includes(search.toLowerCase()) ||
+      (s.pickupPoint?.name || "").toLowerCase().includes(search.toLowerCase());
     const matchFilter = filter === "all" || s.status === filter;
     return matchSearch && matchFilter;
   });
@@ -131,12 +132,13 @@ export default function Students() {
               ) : (
                 filtered.map((s, i) => (
                   <tr
-                    key={s.studentId}
+                    key={s.assignmentId}
                     className="border-b border-[#F0F7FC] last:border-0 hover:bg-[#F8FBFF]"
                   >
                     <td className="px-4 py-3.5 text-[#6B8CAE]">{i + 1}</td>
                     <td className="px-4 py-3.5 font-medium text-[#0D1B2A]">
                       {s.name}
+                      <div className="text-xs font-normal text-[#3D5A80]">{s.pickupPoint?.name || "No pickup point"}</div>
                     </td>
                     <td className="px-4 py-3.5 text-[#3D5A80] font-mono text-xs">
                       {s.busPassId}

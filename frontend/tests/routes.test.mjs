@@ -114,3 +114,17 @@ test('student request feedback explains pending approval and offers resubmission
   assert.match(output('rejected'), /Check pickup point/);
   assert.match(output('rejected'), /Apply again/);
 });
+
+
+test('registration remains accessible with an existing admin or driver session', () => {
+  for (const role of ['admin', 'driver', 'student']) {
+    const html = render('/register/student', role);
+    assert.match(html, /Create your account/);
+    assert.match(html, /Sign out to switch accounts/);
+    assert.match(html, /name@gsfcuniversity.ac.in/);
+  }
+});
+test('login uses the university domain and landing has no pause button', () => {
+  assert.match(render('/login'), /name@gsfcuniversity.ac.in/);
+  assert.doesNotMatch(render('/'), /Pause animation|Play animation/);
+});

@@ -14,4 +14,5 @@ const schema = new mongoose.Schema({
 }, { timestamps: true });
 schema.index({ student: 1, date: 1 }, { unique: true });
 schema.index({ date: -1, _id: -1 });
+schema.index({ bus: 1, route: 1, date: 1 });
 module.exports = mongoose.model('Attendance', schema);
