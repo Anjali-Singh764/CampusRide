@@ -37,8 +37,8 @@ let testBusId = '';
 let testOtherBusId = '';
 let testRouteId = '';
 let testPickupPointId = '';
-let validBusPassId = 'GSFC-DRV-001';
-let otherBusPassId = 'GSFC-DRV-002';
+let validBusPassId = 'DSATM-DRV-001';
+let otherBusPassId = 'DSATM-DRV-002';
 
 const results = [];
 let passedCount = 0;
@@ -94,14 +94,14 @@ async function run() {
   server = app.listen(PORT);
 
   // Clean up any test fixtures from previous runs
-  const testEmails = ['driver@test.com', 'driver2@test.com', 'student.test@gsfc.edu', 'student.other@gsfc.edu', 'admin.test@gsfc.edu'];
+  const testEmails = ['driver@test.com', 'driver2@test.com', 'student.test@dsatm.ac.in', 'student.other@dsatm.ac.in', 'admin.test@dsatm.ac.in'];
   await Driver.deleteMany({ email: { $in: testEmails } });
   await Driver.deleteMany({ licenseNumber: { $in: ['GJ-DL-9999', 'GJ-DL-8888', 'GJ-DL-7777'] } });
   await Student.deleteMany({ collegeEmail: { $in: testEmails } });
   await Admin.deleteMany({ email: { $in: testEmails } });
   await Bus.deleteMany({ busNumber: { $in: ['TEST-BUS-01', 'TEST-BUS-02'] } });
   await Route.deleteMany({ routeCode: { $in: ['TEST-R01', 'TEST-R02'] } });
-  await BusAssignment.deleteMany({ busPassId: { $in: [validBusPassId, otherBusPassId, 'GSFC-DRV-003'] } });
+  await BusAssignment.deleteMany({ busPassId: { $in: [validBusPassId, otherBusPassId, 'DSATM-DRV-003'] } });
   await Attendance.deleteMany({ busPassId: { $in: [validBusPassId, otherBusPassId] } });
 
   // ── TEST 1: REGISTER DRIVER ──────────────────────────────────────────────────
@@ -284,7 +284,7 @@ async function run() {
   const student = new Student({
     name: 'Test Student',
     studentId: 'STU-TEST-001',
-    collegeEmail: 'student.test@gsfc.edu',
+    collegeEmail: 'student.test@dsatm.ac.in',
     phone: '9876543211',
     department: 'CSE',
     semester: 3,
@@ -297,7 +297,7 @@ async function run() {
 
   const admin = new Admin({
     name: 'Test Admin',
-    email: 'admin.test@gsfc.edu',
+    email: 'admin.test@dsatm.ac.in',
     phone: '9876543212',
     employeeId: 'ADM-TEST-001',
     password: 'Admin@123',
@@ -430,7 +430,7 @@ async function run() {
   const otherStudent = new Student({
     name: 'Other Bus Student',
     studentId: 'STU-TEST-002',
-    collegeEmail: 'student.other@gsfc.edu',
+    collegeEmail: 'student.other@dsatm.ac.in',
     phone: '9876543213',
     department: 'IT',
     semester: 4,

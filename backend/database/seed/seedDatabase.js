@@ -25,19 +25,19 @@ async function buildData(reference) {
   const days = academicDays(reference);
   const assignedAt = new Date(days[0].getTime() - 86400000);
   const [studentPassword, driverPassword, adminPassword] = await Promise.all(['Student@123', 'Driver@123', 'Admin@123'].map(p => bcrypt.hash(p, 10)));
-  const admin = { _id: oid('admin', 1), adminId: 'ADM-SEED-001', name: 'Synthetic Transport Admin', email: 'transport.admin@gsfcuniversity.ac.in', phone: '9000000900', password: adminPassword, department: 'Transportation' };
+  const admin = { _id: oid('admin', 1), adminId: 'ADM-SEED-001', name: 'Synthetic Transport Admin', email: 'transport.admin@dsatm.ac.in', phone: '9000000900', password: adminPassword, department: 'Transportation' };
   data.Admin.push(admin);
   routes.forEach(([registration, stops], i) => {
     const n = i + 1;
     const bus = { _id: oid('bus', n), busNumber: registration, registrationNumber: registration, capacity: 50, status: 'active', assignedDriver: oid('driver', n) };
-    const route = { _id: oid('route', n), routeCode: `ROUTE-${n}`, routeName: `${stops[0]} - GSFC University`, startPoint: stops[0], endPoint: 'GSFC University', assignedBus: bus._id, assignedDriver: bus.assignedDriver, status: 'active', description: 'campus-dev-seed-v1; synthetic pickup times; destination follows final pickup.', timings: '06:50 - 08:10 (development timings)', pickupPoints: [] };
+    const route = { _id: oid('route', n), routeCode: `ROUTE-${n}`, routeName: `${stops[0]} - DSATM University`, startPoint: stops[0], endPoint: 'DSATM University', assignedBus: bus._id, assignedDriver: bus.assignedDriver, status: 'active', description: 'campus-dev-seed-v1; synthetic pickup times; destination follows final pickup.', timings: '06:50 - 08:10 (development timings)', pickupPoints: [] };
     stops.forEach((name, j) => {
       const minutes = 410 + j * 10;
       const point = { _id: oid('pickup', `${n}-${j}`), name, location: `${name}, Vadodara`, route: route._id, sequence: j + 1, pickupTime: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, status: 'active' };
       route.pickupPoints.push(point._id); data.PickupPoint.push(point);
     });
     data.Route.push(route); data.Bus.push(bus);
-    data.Driver.push({ _id: bus.assignedDriver, driverId: `DRV-SEED-${String(n).padStart(3, '0')}`, name: driverNames[i], email: `${driverNames[i].toLowerCase().replace(' ', '.')}@gsfcuniversity.ac.in`, phone: String(9000000700 + n), licenseNumber: `GJ06-SEED-${String(n).padStart(6, '0')}`, password: driverPassword, isVerified: true, assignedBus: bus._id, assignedRoute: route._id, status: 'active' });
+    data.Driver.push({ _id: bus.assignedDriver, driverId: `DRV-SEED-${String(n).padStart(3, '0')}`, name: driverNames[i], email: `${driverNames[i].toLowerCase().replace(' ', '.')}@dsatm.ac.in`, phone: String(9000000700 + n), licenseNumber: `GJ06-SEED-${String(n).padStart(6, '0')}`, password: driverPassword, isVerified: true, assignedBus: bus._id, assignedRoute: route._id, status: 'active' });
   });
   for (let i = 0; i < 500; i++) {
     const bt = i < 300, d2d = bt && i % 8 === 0;
@@ -73,7 +73,7 @@ function validateData(data) {
     for (const [field, model] of Object.entries({ student: 'Student', bus: 'Bus', route: 'Route', pickupPoint: 'PickupPoint', assignedBy: 'Admin' })) assert(maps[model].has(key(a[field])), `${field} exists`);
     const r = maps.Route.get(key(a.route));
     assert.equal(key(r.assignedBus), key(a.bus)); assert.equal(key(maps.PickupPoint.get(key(a.pickupPoint)).route), key(a.route));
-    assert.match(a.busPassId, new RegExp(`^GSFC-${String(Number(r.routeCode.split('-')[1])).padStart(2, '0')}-\\d{3}$`));
+    assert.match(a.busPassId, new RegExp(`^DSATM-${String(Number(r.routeCode.split('-')[1])).padStart(2, '0')}-\\d{3}$`));
   }
   for (const r of data.TransportRequest) { const a = byStudent.get(key(r.student)); assert.equal(key(r.pickupPoint), key(a.pickupPoint)); assert.equal(key(r.requestedRoute), key(a.route)); assert(maps.Admin.has(key(r.reviewedBy))); assert.equal(r.status, 'approved'); }
   for (const b of data.Bus) { assert(data.BusAssignment.filter(a => key(a.bus) === key(b) && a.status === 'active').length <= b.capacity); const d = maps.Driver.get(key(b.assignedDriver)); assert.equal(key(d.assignedBus), key(b)); }

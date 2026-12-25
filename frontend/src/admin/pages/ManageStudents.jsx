@@ -305,7 +305,7 @@ export default function ManageStudents() {
                 disabled={Boolean(editingStudent)}
                 value={formData.enrollmentNo}
                 onChange={(e) => {
-                  setFormData({ ...formData, enrollmentNo: e.target.value.toUpperCase(), email: e.target.value.trim().toLowerCase() + '@gsfcuniversity.ac.in' });
+                  setFormData({ ...formData, enrollmentNo: e.target.value.toUpperCase(), email: e.target.value.trim().toLowerCase() + '@dsatm.ac.in' });
                   setFormErrors({ ...formErrors, enrollmentNo: '' });
                 }}
               />
@@ -342,7 +342,7 @@ export default function ManageStudents() {
               <input
                 type="email"
                 className={`admin-form-input ${formErrors.email ? 'is-invalid' : ''}`}
-                placeholder="e.g. student@gsfcuniversity.ac.in"
+                placeholder="e.g. student@dsatm.ac.in"
                 disabled={Boolean(editingStudent)}
                 value={formData.email}
                 onChange={(e) => {

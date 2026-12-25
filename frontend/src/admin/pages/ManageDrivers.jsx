@@ -272,7 +272,7 @@ export default function ManageDrivers() {
               <input
                 type="email"
                 className={`admin-form-input ${formErrors.email ? 'is-invalid' : ''}`}
-                placeholder="e.g. driver@gsfcuniversity.ac.in"
+                placeholder="e.g. driver@dsatm.ac.in"
                 disabled={Boolean(editingDriver)}
                 value={formData.email}
                 onChange={(e) => {

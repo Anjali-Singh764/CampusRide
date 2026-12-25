@@ -122,7 +122,7 @@ async function seed() {
     student = await Student.create({
       studentId: '25BT04D240',
       name: 'Tirth Gandhi',
-      collegeEmail: 'tirth@gsfc.edu',
+      collegeEmail: 'tirth@dsatm.ac.in',
       phone: '9876543210',
       department: 'CSE',
       semester: 5,
@@ -132,14 +132,14 @@ async function seed() {
     });
   }
 
-  let assignment = await BusAssignment.findOne({ busPassId: 'GSFC-01-001' });
+  let assignment = await BusAssignment.findOne({ busPassId: 'DSATM-01-001' });
   if (!assignment) {
     await BusAssignment.create({
       student: student._id,
       bus: bus._id,
       route: route._id,
       pickupPoint: point._id,
-      busPassId: 'GSFC-01-001',
+      busPassId: 'DSATM-01-001',
       assignedBy: admin._id,
       status: 'active',
     });
@@ -154,7 +154,7 @@ async function seed() {
   console.log('Name:     ' + driver.name);
   console.log('Bus:      ' + bus.busNumber + ' (' + (bus.registrationNumber || 'GJ06AB1234') + ')');
   console.log('Route:    ' + route.routeName);
-  console.log('Student:  ' + student.name + ' (Pass ID: GSFC-01-001)');
+  console.log('Student:  ' + student.name + ' (Pass ID: DSATM-01-001)');
   console.log('=========================================\n');
 
   await mongoose.disconnect();

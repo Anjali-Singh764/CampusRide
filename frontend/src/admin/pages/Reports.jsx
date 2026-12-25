@@ -1,3 +1,5 @@
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useEffect, useState } from 'react';
 import StatCard from '../components/StatCard';
 import DataTable from '../components/DataTable';
@@ -40,12 +42,96 @@ export default function Reports() {
     const period = reportType === 'Daily' ? { date: selectedPeriod } : reportType === 'Monthly' ? { month: Number(selectedPeriod.slice(5,7)), year: Number(selectedPeriod.slice(0,4)) } : { year: Number(selectedPeriod) };
     setParams({ type: reportType.toLowerCase(), ...period, ...(selectedBus !== 'All' ? { busId: selectedBus } : {}), ...(selectedRoute !== 'All' ? { routeId: selectedRoute } : {}) });
   };
-  const exportSummary = () => {
-    if (!reportGenerated) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'transport-' + report.type + '-report.json'; link.click(); URL.revokeObjectURL(url);
-    showToast('Report downloaded.', 'success');
-  };
+  
+const exportSummary = () => {
+  if (!reportGenerated) return;
+
+  const doc = new jsPDF();
+
+  // Report heading
+  doc.setFontSize(20);
+  doc.text('CampusRide - Transport Report', 14, 20);
+
+  doc.setFontSize(11);
+  doc.text(`Report Type: ${report.type.toUpperCase()}`, 14, 30);
+
+  const periodText = report.period?.month
+    ? `Period: ${report.period.month}/${report.period.year}`
+    : `Period: ${report.period?.year || 'N/A'}`;
+
+  doc.text(periodText, 14, 37);
+  doc.text(
+    `Generated: ${new Date(report.generatedAt).toLocaleString()}`,
+    14,
+    44
+  );
+
+  // Overall summary
+  doc.setFontSize(14);
+  doc.text('Overall Summary', 14, 56);
+
+  autoTable(doc, {
+    startY: 62,
+    head: [['Metric', 'Value']],
+    body: [
+      ['Students Assigned', report.totals?.studentsAssigned ?? 0],
+      ['Active Buses', report.totals?.activeBuses ?? 0],
+      ['Total Buses', report.totals?.totalBuses ?? 0],
+      ['Operating Routes', report.totals?.routesOperating ?? 0],
+      ['Present', report.totals?.present ?? 0],
+      ['Absent', report.totals?.absent ?? 0],
+      ['Attendance Records', report.totals?.records ?? 0],
+      ['Attendance Rate', `${report.totals?.attendanceRate ?? 0}%`],
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [30, 64, 110] },
+  });
+
+  // Route-wise summary
+  doc.setFontSize(14);
+  doc.text('Route-wise Summary', 14, doc.lastAutoTable.finalY + 14);
+
+  autoTable(doc, {
+    startY: doc.lastAutoTable.finalY + 20,
+    head: [[
+      'Route',
+      'Bus',
+      'Passes',
+      'Capacity',
+      'Utilization',
+      'Present',
+      'Absent',
+      'Attendance'
+    ]],
+    body: (report.routeSummary || []).map(route => [
+      route.route,
+      route.bus,
+      route.totalPasses,
+      route.capacity,
+      route.utilization,
+      route.present,
+      route.absent,
+      route.avgAttendance,
+    ]),
+    theme: 'grid',
+    headStyles: { fillColor: [30, 64, 110] },
+    styles: { fontSize: 8 },
+  });
+
+  // Report note
+  if (report.note) {
+    doc.setFontSize(9);
+    doc.text(
+      doc.splitTextToSize(report.note, 180),
+      14,
+      doc.lastAutoTable.finalY + 12
+    );
+  }
+
+  doc.save(`CampusRide-${report.type}-report.pdf`);
+
+  showToast('PDF report downloaded successfully.', 'success');
+};
 
   const columns = [
     {

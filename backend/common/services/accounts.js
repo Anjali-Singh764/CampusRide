@@ -22,7 +22,7 @@ function registration(body) {
   else Object.assign(data, { email: email(body.email), licenseNumber: text(body.licenseNumber, 'License number', { max: 60 }).toUpperCase() });
   if (role === 'student') {
     if (!enrollmentPattern.test(data.studentId)) fail(400, 'Use an enrollment number such as 25BT04001, 25BT04D240, 25BC03001 or 25BB03001.');
-    if (data.collegeEmail !== studentEmail(data.studentId)) fail(400, 'University email must be the lowercase enrollment number followed by @gsfcuniversity.ac.in.');
+    if (data.collegeEmail !== studentEmail(data.studentId)) fail(400, 'University email must be the lowercase enrollment number followed by @dsatm.ac.in.');
   }
   return { role, data };
 }

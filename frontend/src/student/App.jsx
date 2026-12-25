@@ -295,7 +295,7 @@ function ApplyPass({ transportReq, setTransportReq, setPage }) {
                     <li key={stop} className={stop === selectedPoint?.name ? "stop-selected" : ""}>
                       {stop}
                       {stop === selectedPoint?.name && <span className="stop-tag boarding">Your Stop</span>}
-                      {stop === "GSFC University" && <span className="stop-tag">Destination</span>}
+                      {stop === "DSATM University" && <span className="stop-tag">Destination</span>}
                     </li>
                   ))}
                 </ol>

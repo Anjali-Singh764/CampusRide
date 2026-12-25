@@ -18,7 +18,7 @@ const STUDENTS = [
   {
     name: 'Tirth Gandhi',
     studentId: '25BT04D240',
-    collegeEmail: 'tirth.gandhi@gsfc.edu',
+    collegeEmail: 'tirth.gandhi@dsatm.ac.in',
     phone: '9876543210',
     department: 'Computer Science',
     semester: 5,
@@ -27,7 +27,7 @@ const STUDENTS = [
   {
     name: 'Priya Mehta',
     studentId: '25BT04D241',
-    collegeEmail: 'priya.mehta@gsfc.edu',
+    collegeEmail: 'priya.mehta@dsatm.ac.in',
     phone: '9823456781',
     department: 'Information Technology',
     semester: 3,
@@ -36,7 +36,7 @@ const STUDENTS = [
   {
     name: 'Arjun Shah',
     studentId: '25BT04D242',
-    collegeEmail: 'arjun.shah@gsfc.edu',
+    collegeEmail: 'arjun.shah@dsatm.ac.in',
     phone: '9712345672',
     department: 'Electronics & Communication',
     semester: 7,
@@ -45,7 +45,7 @@ const STUDENTS = [
   {
     name: 'Neha Joshi',
     studentId: '25BT04D243',
-    collegeEmail: 'neha.joshi@gsfc.edu',
+    collegeEmail: 'neha.joshi@dsatm.ac.in',
     phone: '9601234563',
     department: 'Mechanical Engineering',
     semester: 2,
@@ -54,7 +54,7 @@ const STUDENTS = [
   {
     name: 'Rohan Patel',
     studentId: '25BT04D244',
-    collegeEmail: 'rohan.patel@gsfc.edu',
+    collegeEmail: 'rohan.patel@dsatm.ac.in',
     phone: '9500123454',
     department: 'Civil Engineering',
     semester: 6,

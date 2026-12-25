@@ -29,7 +29,7 @@ async function allocate(body, adminId) {
     const occupied = await BusAssignment.countDocuments({ bus: busId, status: 'active' }).session(session);
     if (occupied >= bus.capacity) fail(409, 'This bus has reached its capacity.');
     let prefix;
-    try { prefix = `GSFC-${routeNumber(route.routeCode)}-`; } catch { fail(400, 'Route code must end in a route number from 1 to 13.'); }
+    try { prefix = `DSATM-${routeNumber(route.routeCode)}-`; } catch { fail(400, 'Route code must end in a route number from 1 to 13.'); }
     // Lock the route as well as the bus. Retained inactive assignments reserve their IDs.
     await Route.updateOne({ _id: routeId }, { $inc: { __v: 1 } }, { session });
     const latest = await BusAssignment.findOne({ busPassId: { $regex: `^${prefix}\\d{3}$` } }).sort({ busPassId: -1 }).session(session);

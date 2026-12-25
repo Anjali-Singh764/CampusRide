@@ -108,7 +108,7 @@ export default function VerifyStudent() {
             disabled={loading || accepting}
             onChange={(e) => { setPassNumber(e.target.value); setResult(null); }}
             onKeyDown={(e) => e.key === "Enter" && handleVerify()}
-            placeholder="GSFC-01-001"
+            placeholder="DSATM-01-001"
             className="input-field text-center text-lg tracking-wider uppercase font-semibold mb-4"
             autoFocus
           />

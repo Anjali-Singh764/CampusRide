@@ -54,7 +54,7 @@
 ### 🔑 Key Highlights
 
 - ✅ Role-based access control (Student / Driver / Admin)
-- ✅ Permanent digital Bus Pass ID per student (`GSFC-01-001`)
+- ✅ Permanent digital Bus Pass ID per student (`DSATM-01-001`)
 - ✅ Driver-side Bus Pass verification & attendance marking
 - ✅ Admin controls for the full transport lifecycle
 - ✅ Duplicate attendance prevention
@@ -628,7 +628,7 @@ Common / Authentication
 [ ] View assigned bus
 [ ] View assigned route & pickup points
 [ ] View assigned students list
-[ ] Bus Pass ID verification (e.g. GSFC-01-001)
+[ ] Bus Pass ID verification (e.g. DSATM-01-001)
 [ ] Assignment validation (bus + route check)
 [ ] Mark attendance
 [ ] Duplicate attendance prevention
@@ -727,7 +727,7 @@ Common / Authentication
 [ ] Transport requests visible
 [ ] Approve/Reject with reason works
 [ ] Student allocation saves BusAssignment record
-[ ] Bus Pass ID generated correctly (GSFC-XX-XXX format)
+[ ] Bus Pass ID generated correctly (DSATM-XX-XXX format)
 [ ] Attendance records visible
 [ ] Bus problems visible
 ```

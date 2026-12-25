@@ -49,14 +49,14 @@ async function run() {
   await mongoose.connect(process.env.MONGO_URI);
   const Student = require('../database/models/Student');
   const TransportRequest = require('../database/models/TransportRequest');
-  await Student.deleteOne({ collegeEmail: 'tirth@gsfc.edu' });
+  await Student.deleteOne({ collegeEmail: 'tirth@dsatm.ac.in' });
   await mongoose.disconnect();
 
   // ── 01 REGISTER ─────────────────────────────────────────────────────────────
   console.log('── 01 STUDENT REGISTRATION');
   let r = await req('POST', `${BASE}/students/register`, {
     name: 'Tirth Gandhi', studentId: '25BT04D240',
-    collegeEmail: 'tirth@gsfc.edu', phone: '9876543210',
+    collegeEmail: 'tirth@dsatm.ac.in', phone: '9876543210',
     department: 'CSE', semester: 5, password: 'Student@123',
   });
   test('T01 Register new student', r.status, r.data, 201, d => d.success === true);
@@ -65,20 +65,20 @@ async function run() {
   console.log('\n── 02 DUPLICATE REGISTRATION');
   r = await req('POST', `${BASE}/students/register`, {
     name: 'Tirth Gandhi', studentId: '25BT04D240',
-    collegeEmail: 'tirth@gsfc.edu', phone: '9876543210',
+    collegeEmail: 'tirth@dsatm.ac.in', phone: '9876543210',
     department: 'CSE', semester: 5, password: 'Student@123',
   });
   test('T02 Duplicate email/enrollment → 409', r.status, r.data, 409, d => d.success === false);
 
   // ── 03 LOGIN ─────────────────────────────────────────────────────────────────
   console.log('\n── 03 STUDENT LOGIN');
-  r = await req('POST', `${BASE}/auth/login`, { email: 'tirth@gsfc.edu', password: 'Student@123', role: 'student' });
+  r = await req('POST', `${BASE}/auth/login`, { email: 'tirth@dsatm.ac.in', password: 'Student@123', role: 'student' });
   const loginOk = test('T03 Login → 200 + token', r.status, r.data, 200, d => d.success && d.data?.token);
   if (loginOk) studentToken = r.data.data.token;
 
   // ── 04 WRONG PASSWORD ────────────────────────────────────────────────────────
   console.log('\n── 04 WRONG PASSWORD');
-  r = await req('POST', `${BASE}/auth/login`, { email: 'tirth@gsfc.edu', password: 'WrongPass', role: 'student' });
+  r = await req('POST', `${BASE}/auth/login`, { email: 'tirth@dsatm.ac.in', password: 'WrongPass', role: 'student' });
   test('T04 Wrong password → 401', r.status, r.data, 401, d => d.success === false);
 
   // ── 05 NO TOKEN ──────────────────────────────────────────────────────────────

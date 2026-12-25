@@ -42,7 +42,7 @@ A Vite context-refresh problem discovered during testing was corrected by keepin
 ## Registration, responsive UI, and stop attendance fixes (2026-10-28)
 
 - Student and driver registration remain accessible when another role is signed in. The registration page identifies the existing session and offers explicit sign-out; creating an account does not replace that session.
-- Login and registration examples use `name@gsfcuniversity.ac.in`. Student validation still requires the enrollment-based university address; role authorization is unchanged.
+- Login and registration examples use `name@dsatm.ac.in`. Student validation still requires the enrollment-based university address; role authorization is unchanged.
 - Driver **My Route** shows today's persisted trip. Mark boarding through **Verify**, then choose **Depart [stop]**. The server marks only unrecorded students at that stop absent, preserves existing attendance, and enforces stop order. After all stops, **Arrived at college - finalize** closes the trip. These controls are driver-confirmed; the site does not infer movement from GPS.
 - Trips are scoped to bus, route, and campus date (IST), survive reloads, and serialize with boarding through the existing driver transaction lock. A new `DriverTrip` collection stores progress. The database must support transactions, as required by the existing boarding flow.
 - Passenger attendance is returned with assignments in one request. Bus/route/date and active assignment indexes support both driver and admin passenger views.

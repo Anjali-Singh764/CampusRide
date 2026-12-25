@@ -1,5 +1,5 @@
 const enrollmentPattern = /^\d{2}(?:BT04D?|BC03|BB03)\d{3}$/;
-const studentEmail = enrollment => `${enrollment.trim().toLowerCase()}@gsfcuniversity.ac.in`;
+const studentEmail = enrollment => `${enrollment.trim().toLowerCase()}@dsatm.ac.in`;
 
 function routeNumber(routeCode) {
   const match = /(?:^|\D)(\d{1,2})$/.exec(String(routeCode));
@@ -10,6 +10,6 @@ function routeNumber(routeCode) {
 
 function busPassId(routeCode, sequence) {
   if (!Number.isInteger(sequence) || sequence < 1 || sequence > 999) throw new Error('Route bus pass sequence must be between 1 and 999.');
-  return `GSFC-${routeNumber(routeCode)}-${String(sequence).padStart(3, '0')}`;
+  return `DSATM-${routeNumber(routeCode)}-${String(sequence).padStart(3, '0')}`;
 }
 module.exports = { enrollmentPattern, studentEmail, routeNumber, busPassId };
