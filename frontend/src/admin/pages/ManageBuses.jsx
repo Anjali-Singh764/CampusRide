@@ -98,7 +98,8 @@ export default function ManageBuses() {
     if (Object.keys(errors).length) { setFormErrors(errors); return; }
     void run(async () => {
       const result = await saveRecord('buses', editingBus?.id, { busNumber: formData.busNumber, registrationNumber: formData.registrationNumber, capacity: Number(formData.capacity), status: formData.status.toLowerCase() });
-      if (formData.assignedDriver && formData.assignedDriver !== editingBus?.assignedDriverId) await api.put('/admin/buses/' + result.data.data._id + '/driver', { driverId: formData.assignedDriver });
+      if (editingBus && formData.assignedDriver !== (editingBus.assignedDriverId || '')) await api.put('/admin/buses/' + result.data.data._id + '/driver', { driverId: formData.assignedDriver || null });
+      if (!editingBus && formData.assignedDriver) await api.put('/admin/buses/' + result.data.data._id + '/driver', { driverId: formData.assignedDriver });
       setIsFormModalOpen(false);
     }, 'Bus saved successfully.');
   };
@@ -342,7 +343,7 @@ export default function ManageBuses() {
               <label className="admin-form-label">Assigned Driver</label>
               <select
                 className="admin-form-select"
-                disabled={Boolean(editingBus?.assignedDriverId)} value={formData.assignedDriver}
+                value={formData.assignedDriver}
                 onChange={(e) =>
                   setFormData({ ...formData, assignedDriver: e.target.value })
                 }

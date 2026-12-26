@@ -44,10 +44,37 @@ async function allocate(body, adminId) {
 }
 
 async function assignDriver(busId, driverId, routeId) {
-  id(busId, 'bus ID'); id(driverId, 'driver ID'); if (routeId) id(routeId, 'route ID');
+  id(busId, 'bus ID');
+  if (driverId) id(driverId, 'driver ID');
+  if (routeId) id(routeId, 'route ID');
   return mongoose.connection.transaction(async session => {
-    const driver = found(await Driver.findById(driverId).session(session), 'Driver');
     const bus = found(await Bus.findById(busId).session(session), 'Bus');
+
+    // An empty driverId explicitly means unassign this bus. Keep the route's
+    // assignedBus reference: route-to-bus allocation is independent of driver.
+    if (!driverId) {
+      if (bus.assignedDriver) {
+        const driver = await Driver.findById(bus.assignedDriver).session(session);
+        if (driver) {
+          if (driver.assignedBus && !sameId(driver.assignedBus, bus)) fail(409, 'Bus and driver assignments are inconsistent.');
+          if (driver.assignedRoute) {
+            const route = await Route.findById(driver.assignedRoute).session(session);
+            if (route && route.assignedDriver && sameId(route.assignedDriver, driver)) {
+              route.assignedDriver = null;
+              await route.save({ session });
+            }
+          }
+          driver.assignedBus = null;
+          driver.assignedRoute = null;
+          await driver.save({ session });
+        }
+      }
+      bus.assignedDriver = null;
+      await bus.save({ session });
+      return null;
+    }
+
+    const driver = found(await Driver.findById(driverId).session(session), 'Driver');
     if (driver.status !== 'active' || bus.status !== 'active') fail(409, 'Driver and bus must be active.');
     if ((driver.assignedBus && !sameId(driver.assignedBus, bus)) || (bus.assignedDriver && !sameId(bus.assignedDriver, driver))) fail(409, 'Driver or bus already has an assignment.');
     if (routeId) {

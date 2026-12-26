@@ -11,7 +11,7 @@ import { useAdminToast } from '../context/AdminToastContext';
 
 export default function ManageRoutes() {
   const { showToast } = useAdminToast();
-  const { data: { routes }, loading, error, refresh, run, saving } = useAdminData('routes');
+  const { data: { routes, buses }, loading, error, refresh, run, saving } = useAdminData('routes,buses');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -30,6 +30,7 @@ export default function ManageRoutes() {
     startPoint: '',
     endPoint: '',
     timing: '',
+    assignedBusId: '',
     status: 'Active',
   });
   const [formErrors, setFormErrors] = useState({});
@@ -55,6 +56,7 @@ export default function ManageRoutes() {
       startPoint: '',
       endPoint: 'University Main Gate',
       timing: '07:15 AM - 08:30 AM',
+      assignedBusId: '',
       status: 'Active',
     });
     setFormErrors({});
@@ -69,6 +71,12 @@ export default function ManageRoutes() {
       startPoint: route.startPoint,
       endPoint: route.endPoint,
       timing: route.timing,
+      assignedBusId:
+        route.assignedBusId?._id ||
+        route.assignedBus?._id ||
+        route.assignedBusId ||
+        route.assignedBus ||
+       '',
       status: route.status,
     });
     setFormErrors({});
@@ -90,7 +98,7 @@ export default function ManageRoutes() {
     const errors = validateForm();
     if (Object.keys(errors).length) { setFormErrors(errors); return; }
     void run(async () => {
-      await saveRecord('routes', editingRoute?.id, { routeName: formData.routeName, routeCode: formData.routeCode, startPoint: formData.startPoint, endPoint: formData.endPoint, timings: formData.timing, status: formData.status.toLowerCase() });
+      await saveRecord('routes', editingRoute?.id, { routeName: formData.routeName, routeCode: formData.routeCode, startPoint: formData.startPoint, endPoint: formData.endPoint, timings: formData.timing, assignedBus: formData.assignedBusId || null, status: formData.status.toLowerCase() });
       setIsFormModalOpen(false);
     }, 'Route saved successfully.');
   };
@@ -119,6 +127,7 @@ export default function ManageRoutes() {
       render: (val) => `${val} stops`,
     },
     { title: 'Timing', key: 'timing' },
+    { title: 'Assigned Bus', key: 'assignedBus', render: (val) => val || 'Unassigned' },
     {
       title: 'Status',
       key: 'status',
@@ -326,6 +335,21 @@ export default function ManageRoutes() {
             </div>
           </div>
 
+          <div className="admin-form-group">
+            <label className="admin-form-label">Assigned Bus</label>
+            <select
+              className="admin-form-select"
+              value={formData.assignedBusId}
+              onChange={(e) => setFormData({ ...formData, assignedBusId: e.target.value })}
+            >
+              <option value="">Unassigned</option>
+              {buses.filter((bus) => bus.status === 'Active' && (!routes.some((route) => route.assignedBusId === bus.id && route.id !== editingRoute?.id) || bus.id === formData.assignedBusId)).map((bus) => (
+                <option key={bus.id} value={bus.id}>{bus.busNumber || bus.registrationNumber} {bus.assignedDriver ? `· ${bus.assignedDriver}` : '· No driver'}</option>
+              ))}
+            </select>
+            <span className="admin-form-hint">Changing or unassigning a bus is blocked automatically if the route has active student allocations.</span>
+          </div>
+
           <div className="admin-form-row">
             <div className="admin-form-group">
               <label className="admin-form-label">
@@ -396,6 +420,9 @@ export default function ManageRoutes() {
 
             <dt className="admin-info-dt">Schedule Timing:</dt>
             <dd className="admin-info-dd">{viewingRoute.timing}</dd>
+
+            <dt className="admin-info-dt">Assigned Bus:</dt>
+            <dd className="admin-info-dd">{viewingRoute.assignedBus || 'Unassigned'}</dd>
 
             <dt className="admin-info-dt">Current Status:</dt>
             <dd className="admin-info-dd">

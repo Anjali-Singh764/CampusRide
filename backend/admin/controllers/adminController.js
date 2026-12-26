@@ -36,22 +36,66 @@ exports.deleteBus = async (req, res) => {
   await bus.deleteOne();
   return ok(res, {}, 'Bus deleted');
 };
+async function syncRouteBus(route, requestedBusId, session) {
+  const oldBusId = route.assignedBus ? String(route.assignedBus) : '';
+  const newBusId = requestedBusId ? String(id(requestedBusId, 'bus ID')) : '';
+  const busChanged = oldBusId !== newBusId;
+
+  // Never move a route's bus while active student allocations depend on it.
+  if (busChanged && await BusAssignment.exists({ route: route._id, status: 'active' }).session(session)) {
+    fail(409, 'This route has active student allocations. End or move those allocations before changing its bus.');
+  }
+  if (busChanged && newBusId && await Route.exists({ _id: { $ne: route._id }, assignedBus: newBusId }).session(session)) {
+    fail(409, 'This bus is already assigned to another route.');
+  }
+
+  const oldBus = oldBusId ? found(await Bus.findById(oldBusId).session(session), 'Current bus') : null;
+  const oldDriver = route.assignedDriver ? found(await Driver.findById(route.assignedDriver).session(session), 'Assigned driver') : null;
+  const newBus = newBusId ? found(await Bus.findById(newBusId).session(session), 'Bus') : null;
+  if (newBus && newBus.status !== 'active') fail(409, 'Only an active bus can be assigned to a route.');
+  const newDriver = newBus?.assignedDriver ? found(await Driver.findById(newBus.assignedDriver).session(session), 'Bus driver') : null;
+  if (newDriver && newDriver.status !== 'active') fail(409, 'The selected bus has an inactive driver.');
+  if (newDriver?.assignedRoute && !sameId(newDriver.assignedRoute, route)) fail(409, 'The selected bus driver is already assigned to another route.');
+  if (oldDriver && newDriver && !sameId(oldDriver, newDriver)) fail(409, 'Unassign the current route driver before selecting a bus with a different driver.');
+
+  if (oldDriver) {
+    oldDriver.assignedRoute = null;
+    if (!newBus || !sameId(oldDriver.assignedBus, newBus)) oldDriver.assignedBus = null;
+    await oldDriver.save({ session });
+  }
+  if (oldBus && oldBus.assignedDriver && (!newBus || !sameId(oldBus, newBus))) {
+    oldBus.assignedDriver = null;
+    await oldBus.save({ session });
+  }
+  route.assignedBus = newBus ? newBus._id : null;
+  route.assignedDriver = newDriver ? newDriver._id : null;
+  if (newDriver) {
+    newDriver.assignedBus = newBus._id;
+    newDriver.assignedRoute = route._id;
+    await newDriver.save({ session });
+  }
+}
+
 exports.createRoute = async (req, res) => {
-  const data = pick(req.body, routeFields);
-  if (req.body.assignedBus) { const busId = id(req.body.assignedBus, 'bus ID'); found(await Bus.findById(busId), 'Bus'); data.assignedBus = busId; }
-  return ok(res, await Route.create(data), 'Route created', 201);
+  const route = await mongoose.connection.transaction(async session => {
+    const data = pick(req.body, routeFields);
+    const record = new Route(data);
+    if (req.body.assignedBus) await syncRouteBus(record, req.body.assignedBus, session);
+    await record.save({ session });
+    return record;
+  });
+  return ok(res, route, 'Route created', 201);
 };
 exports.getRoutes = async (req, res) => ok(res, await Route.find().populate('pickupPoints assignedBus assignedDriver').sort({ createdAt: -1 }));
 exports.getRouteById = async (req, res) => ok(res, found(await Route.findById(req.params.id).populate('pickupPoints assignedBus assignedDriver'), 'Route'));
 exports.updateRoute = async (req, res) => {
-  const route = found(await Route.findById(req.params.id), 'Route');
-  if (req.body.assignedBus !== undefined) {
-    const busId = id(req.body.assignedBus, 'bus ID');
-    if (route.assignedBus && !sameId(route.assignedBus, busId)) fail(409, 'This route already has an assigned bus.');
-    found(await Bus.findById(busId), 'Bus'); route.assignedBus = busId;
-  }
-  Object.assign(route, pick(req.body, routeFields));
-  await route.save();
+  const route = await mongoose.connection.transaction(async session => {
+    const record = found(await Route.findById(req.params.id).session(session), 'Route');
+    if (req.body.assignedBus !== undefined) await syncRouteBus(record, req.body.assignedBus, session);
+    Object.assign(record, pick(req.body, routeFields));
+    await record.save({ session });
+    return record;
+  });
   return ok(res, route, 'Route updated');
 };
 exports.deleteRoute = async (req, res) => {
@@ -171,10 +215,51 @@ async function createAccount(req, res, role) {
 exports.createStudent = (req, res) => createAccount(req, res, 'student');
 exports.createDriver = (req, res) => createAccount(req, res, 'driver');
 async function deleteAccount(req, res, Model, field) {
-  const record = found(await Model.findById(req.params.id), 'Account');
-  if (field === 'student' && (await TransportRequest.exists({ student: record._id }) || await BusAssignment.exists({ student: record._id }) || await Attendance.exists({ student: record._id }))) fail(409, 'Student has transport records and cannot be deleted.');
-  if (field === 'driver' && (record.assignedBus || record.assignedRoute || await Bus.exists({ assignedDriver: record._id }) || await Attendance.exists({ driver: record._id }))) fail(409, 'Assigned drivers or drivers with attendance cannot be deleted.');
-  await record.deleteOne(); return ok(res, {}, 'Account deleted');
+  const record = found(
+    await Model.findById(req.params.id),
+    'Account'
+  );
+
+  if (field === 'student') {
+    const hasBusAssignment = await BusAssignment.exists({
+      student: record._id
+    });
+
+    const hasAttendance = await Attendance.exists({
+      student: record._id
+    });
+
+    const hasNonPendingRequest = await TransportRequest.exists({
+      student: record._id,
+      status: { $ne: 'pending' }
+    });
+
+    if (hasBusAssignment || hasAttendance || hasNonPendingRequest) {
+      fail(409, 'Student has active transport records and cannot be deleted.');
+    }
+
+    // Remove pending requests before deleting the student.
+    await TransportRequest.deleteMany({
+      student: record._id,
+      status: 'pending'
+    });
+  }
+
+  if (
+    field === 'driver' &&
+    (
+      record.assignedBus ||
+      record.assignedRoute ||
+      await Bus.exists({ assignedDriver: record._id }) ||
+      await Attendance.exists({ driver: record._id })
+    )
+  ) {
+    fail(409, 'Assigned drivers or drivers with attendance cannot be deleted.');
+  }
+
+  await record.deleteOne();
+
+  return ok(res, {}, 'Account deleted');
 }
 exports.deleteStudent = (req, res) => deleteAccount(req, res, Student, 'student');
 exports.deleteDriver = (req, res) => deleteAccount(req, res, Driver, 'driver');

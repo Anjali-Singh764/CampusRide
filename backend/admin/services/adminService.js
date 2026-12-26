@@ -38,15 +38,51 @@ exports.createRoute = async (data) => {
 };
 exports.getRoutes = async () => await Route.find().populate('pickupPoints assignedBus assignedDriver').sort({ createdAt: -1 });
 exports.getRouteById = async (recordId) => found(await Route.findById(recordId).populate('pickupPoints assignedBus assignedDriver'), 'Route');
+// Keep the legacy service path consistent with adminController.syncRouteBus.
+// `null` and an empty string both mean Unassigned; never pass either to id().
 exports.updateRoute = async (recordId, data) => {
-  const route = found(await Route.findById(recordId), 'Route');
-  if (data.assignedBus !== undefined) {
-    const busId = id(data.assignedBus, 'bus ID');
-    if (route.assignedBus && !sameId(route.assignedBus, busId)) fail(409, 'This route already has an assigned bus.');
-    found(await Bus.findById(busId), 'Bus'); route.assignedBus = busId;
-  }
-  Object.assign(route, routeData(data));
-  await route.save();
+  const route = await mongoose.connection.transaction(async session => {
+    const record = found(await Route.findById(recordId).session(session), 'Route');
+    if (data.assignedBus !== undefined) {
+      const oldBusId = record.assignedBus ? String(record.assignedBus) : '';
+      const newBusId = data.assignedBus ? String(id(data.assignedBus, 'bus ID')) : '';
+      if (oldBusId !== newBusId) {
+        if (await BusAssignment.exists({ route: record._id, status: 'active' }).session(session)) {
+          fail(409, 'This route has active student allocations. End or move those allocations before changing its bus.');
+        }
+        if (newBusId && await Route.exists({ _id: { $ne: record._id }, assignedBus: newBusId }).session(session)) {
+          fail(409, 'This bus is already assigned to another route.');
+        }
+        const oldBus = oldBusId ? found(await Bus.findById(oldBusId).session(session), 'Current bus') : null;
+        const oldDriver = record.assignedDriver ? found(await Driver.findById(record.assignedDriver).session(session), 'Assigned driver') : null;
+        const newBus = newBusId ? found(await Bus.findById(newBusId).session(session), 'Bus') : null;
+        if (newBus && newBus.status !== 'active') fail(409, 'Only an active bus can be assigned to a route.');
+        const newDriver = newBus?.assignedDriver ? found(await Driver.findById(newBus.assignedDriver).session(session), 'Bus driver') : null;
+        if (newDriver && newDriver.status !== 'active') fail(409, 'The selected bus has an inactive driver.');
+        if (newDriver?.assignedRoute && !sameId(newDriver.assignedRoute, record)) fail(409, 'The selected bus driver is already assigned to another route.');
+        if (oldDriver && newDriver && !sameId(oldDriver, newDriver)) fail(409, 'Unassign the current route driver before selecting a bus with a different driver.');
+        if (oldDriver) {
+          oldDriver.assignedRoute = null;
+          if (!newBus || !sameId(oldDriver.assignedBus, newBus)) oldDriver.assignedBus = null;
+          await oldDriver.save({ session });
+        }
+        if (oldBus && oldBus.assignedDriver && (!newBus || !sameId(oldBus, newBus))) {
+          oldBus.assignedDriver = null;
+          await oldBus.save({ session });
+        }
+        record.assignedBus = newBus ? newBus._id : null;
+        record.assignedDriver = newDriver ? newDriver._id : null;
+        if (newDriver) {
+          newDriver.assignedBus = newBus._id;
+          newDriver.assignedRoute = record._id;
+          await newDriver.save({ session });
+        }
+      }
+    }
+    Object.assign(record, routeData(data));
+    await record.save({ session });
+    return record;
+  });
   return route;
 };
 exports.deleteRoute = async (recordId) => {

@@ -9,8 +9,8 @@ export const requestRow = d => ({ ...identity(d), studentId: d.student?._id, pic
 const transforms = {
   students: d => ({ ...identity(d), enrollmentNo: d.studentId, email: d.collegeEmail, status: d.transportStatus === 'approved' ? 'Active' : title(d.transportStatus), assignedBus: d.assignment?.bus?.busNumber || 'Unassigned', assignedRoute: d.assignment?.route?.routeName || 'Unassigned', pickupPoint: d.assignment?.pickupPoint?.name || 'Unassigned' }),
   drivers: d => ({ ...identity(d), assignedBusId: d.assignedBus?._id || '', assignedBus: d.assignedBus?.busNumber || 'Unassigned', status: title(d.status) }),
-  buses: d => ({ ...identity(d), assignedDriverId: d.assignedDriver?._id || '', assignedDriver: d.assignedDriver?.name || 'Unassigned', status: title(d.status) }),
-  routes: d => ({ ...identity(d), pickupPoints: d.pickupPoints?.length || 0, timing: d.timings || '', assignedBusId: d.assignedBus?._id || '', status: title(d.status) }),
+  buses: d => ({ ...identity(d), assignedDriverId: d.assignedDriver?._id || '', assignedDriver: d.assignedDriver?.name || 'Unassigned', assignedRouteId: d.assignedRoute?._id || '', status: title(d.status) }),
+  routes: d => ({ ...identity(d), pickupPoints: d.pickupPoints?.length || 0, timing: d.timings || '', assignedBusId: d.assignedBus?._id || '', assignedBus: d.assignedBus?.busNumber || d.assignedBus?.registrationNumber || '', status: title(d.status) }),
   pickupPoints: d => ({ ...identity(d), pickupPoint: d.name, address: d.location, routeId: d.route?._id, route: d.route?.routeName || '', status: title(d.status), pickupTime: d.pickupTime || '' }),
   requests: requestRow,
   assignments: d => ({ ...identity(d), student: d.student?.name || 'Unknown student', enrollmentNumber: d.student?.studentId || '', bus: d.bus?.busNumber || '', route: d.route?.routeName || '', pickupPoint: d.pickupPoint?.name || '', assignedDate: date(d.assignedAt), status: title(d.status) }),
