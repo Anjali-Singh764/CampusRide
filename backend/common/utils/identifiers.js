@@ -1,4 +1,4 @@
-const enrollmentPattern = /^\d{2}(?:BT04D?|BC03|BB03)\d{3}$/;
+const enrollmentPattern = /^(?:\d{2}(?:BT04D?|BC03|BB03)\d{3}|\d{2}UGDT\d{4})$/;
 const studentEmail = enrollment => `${enrollment.trim().toLowerCase()}@dsatm.ac.in`;
 
 function routeNumber(routeCode) {

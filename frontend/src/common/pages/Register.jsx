@@ -46,7 +46,9 @@ export default function Register({ role }) {
       nextErrors.email = 'Enter a valid email address.';
     }
     if (!/^\+?[0-9][0-9 ()-]{6,19}$/.test(values.phone.trim()) || values.phone.replace(/\D/g, '').length < 7 || values.phone.replace(/\D/g, '').length > 15) nextErrors.phone = 'Enter a valid phone number.';
-    if (isStudent && !/^\d{2}(?:BT04D?|BC03|BB03)\d{3}$/.test(values.studentId.trim().toUpperCase())) nextErrors.studentId = 'Use an enrollment ID such as 25BT04001 or 25BT04D240.';
+    if (isStudent && !/^(?:\d{2}(?:BT04D?|BC03|BB03)\d{3}|\d{2}UGDT\d{4})$/.test(values.studentId.trim().toUpperCase())) {
+  nextErrors.studentId = 'Enter a valid DSATM enrollment ID, such as 26UGDT0928, 25BT04001 or 25BT04D240.';
+}
     if (isStudent && values.email.trim().toLowerCase() !== values.studentId.trim().toLowerCase() + '@dsatm.ac.in') nextErrors.email = 'Email must match your lowercase enrollment number at dsatm.ac.in.';
     if (isStudent && !values.department.trim()) nextErrors.department = 'Department is required.';
     if (!isStudent && !values.licenseNumber.trim()) nextErrors.licenseNumber = 'License number is required.';
